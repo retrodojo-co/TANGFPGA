@@ -13,6 +13,9 @@ START, END = 0x40000, 0xe8000
 FORMAT = 'TANGFPGA_ARCADE_V1'
 # Audited applications accepted by the Arcade r16 updater, plus r16 itself.
 KNOWN_APPLICATIONS = {
+ # Verified against the retained r17/r18 release applications and board backups.
+ '90432d1af02c91f954e280e513aa05e15efd9d1db2e6ec104526cbb9e82ef638',
+ 'c1272446c1852e8c26c56b908b5c5ee895a3d88ba4e99a3c46905c2c0e5a899b',
  'da3cbdd5fe598b61739f68a4c899a2bb2378de393d15d4fcf45065166e5f3685',
  '43c191c9878ce12947ab01c21a81f7b367004e0581bb0c1d1bad3440e068ad27',
  'c127327a13c12052b492847c3a2911bf53db5bdf5f5ed19ea4b4b43c76e23a3b',

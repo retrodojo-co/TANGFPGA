@@ -201,6 +201,7 @@ def main():
         require((Path(bflb_mcu_tool.__file__).parent/'chips/bl616/eflash_loader/eflash_loader_cfg.conf').is_file(),'Missing loader resources')
         import usb_files, development_menu, current_bundle, arcade_bundle, release_files, system_install
         print('NanoBlast BL616 and USB ROM helpers ready')
+        print('ARCADE_APPLICATIONS '+json.dumps(sorted(arcade_bundle.KNOWN_APPLICATIONS)))
     elif args.select_release:
         require(args.release and args.output and not args.port,'Release selection needs a cache and no device arguments')
         import release_files

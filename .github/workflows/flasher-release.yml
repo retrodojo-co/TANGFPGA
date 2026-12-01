@@ -92,6 +92,9 @@ jobs:
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml --features desktop
       - name: Build installer
         run: npm run tauri build -- --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+      - name: Verify packaged Mac helper
+        if: runner.os == 'macOS'
+        run: python scripts/verify_packaged_helper.py --helper "src-tauri/target/${{ matrix.target }}/release/bundle/macos/TangFPGA Flasher.app/Contents/Resources/resources/bl616/nanoblast-bl616/nanoblast-bl616" --proof src-tauri/resources/bl616/helper-validation.json --output artifacts/packaged-helper-validation.json
       - name: Verify Windows payload
         if: runner.os == 'Windows'
         run: python scripts/verify_windows_installer.py

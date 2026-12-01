@@ -24,6 +24,14 @@ def firmware(payload):
     return bytes(data)
 
 
+class PublishedApplications(unittest.TestCase):
+    def test_verified_r17_and_r18_are_recognised(self):
+        self.assertTrue({
+            '90432d1af02c91f954e280e513aa05e15efd9d1db2e6ec104526cbb9e82ef638',
+            'c1272446c1852e8c26c56b908b5c5ee895a3d88ba4e99a3c46905c2c0e5a899b',
+        } <= a.KNOWN_APPLICATIONS)
+
+
 class Arcade(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
