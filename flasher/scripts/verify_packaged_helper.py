@@ -12,9 +12,9 @@ def verify(helper, proof):
     assert digest == expected['helper_sha256'], 'Installer contains a different helper'
     assert digest == (Path(helper).parent.parent/'sha256.txt').read_text().strip(), 'Packaged helper hash mismatch'
     check = subprocess.run([str(helper), '--self-check'], check=True, capture_output=True, text=True)
-    records = [json.loads(line.removeprefix('ARCADE_APPLICATIONS '))
-               for line in check.stdout.splitlines() if line.startswith('ARCADE_APPLICATIONS ')]
-    assert records == [expected['packaged_arcade_applications']], 'Installer helper has an outdated Arcade application list'
+    records = [json.loads(line.removeprefix('ARCADE_POLICY '))
+               for line in check.stdout.splitlines() if line.startswith('ARCADE_POLICY ')]
+    assert records == [expected['arcade_policy']], 'Installer helper has an outdated Arcade compatibility policy'
     return {**expected, 'installer_payload_verified': True}
 
 
@@ -27,4 +27,4 @@ if __name__ == '__main__':
     result = verify(args.helper, args.proof)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2)+'\n')
-    print('PASS packaged native helper and audited Arcade application list')
+    print('PASS packaged native helper and device-based Arcade compatibility policy')

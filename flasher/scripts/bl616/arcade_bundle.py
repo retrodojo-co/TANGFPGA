@@ -11,18 +11,9 @@ import updater as u
 
 START, END = 0x40000, 0xe8000
 FORMAT = 'TANGFPGA_ARCADE_V1'
-# Audited applications accepted by the Arcade r16 updater, plus r16 itself.
-KNOWN_APPLICATIONS = {
- # Verified against the retained r17/r18 release applications and board backups.
- '90432d1af02c91f954e280e513aa05e15efd9d1db2e6ec104526cbb9e82ef638',
- 'c1272446c1852e8c26c56b908b5c5ee895a3d88ba4e99a3c46905c2c0e5a899b',
- 'da3cbdd5fe598b61739f68a4c899a2bb2378de393d15d4fcf45065166e5f3685',
- '43c191c9878ce12947ab01c21a81f7b367004e0581bb0c1d1bad3440e068ad27',
- 'c127327a13c12052b492847c3a2911bf53db5bdf5f5ed19ea4b4b43c76e23a3b',
- 'fd7d2abb88658cb62b9bbc8ce6736b98d4ad52e8e4efc69f1de8c8b58834313c',
- '94c6b33a60a4543b0f93cd97416dd4e97a7a2de979a000298684d72b818fbc42',
- 'bf2a87b74b810145c3db76f3016167af62dd0c70b27e0b06523339b357e9c3bf',
-}
+# Existing installations are recognised from the on-device recovery contract.
+UPDATE_POLICY = 'device-layout-v1'
+RECOVERY_PROTOCOL = 28
 VIDEO_PATHS = {'SD-card/cps1/video/cps1/480p60.bin'} | {
  f'SD-card/system16/video/{system}/{mode}.bin'
  for system in ('system16a', 'system16b')
@@ -32,7 +23,7 @@ VIDEO_PATHS = {'SD-card/cps1/video/cps1/480p60.bin'} | {
 def describe(folder, manifest=None):
     m = console.read_json(manifest or folder/'release.json')
     u.require(isinstance(m, dict) and m.get('format') == FORMAT, 'Unsupported Arcade release format')
-    u.require(m.get('systems') == ['system16a', 'system16b', 'cps1'] and m.get('boot_marker_protocol') == 28,
+    u.require(m.get('systems') == ['system16a', 'system16b', 'cps1'] and m.get('boot_marker_protocol') == RECOVERY_PROTOCOL,
               'Unsupported Arcade systems or recovery protocol')
     version = m.get('version')
     u.require(isinstance(version, str) and 0 < len(version) <= 100, 'Missing Arcade release version')
@@ -82,6 +73,7 @@ def remember(path, changes):
     os.replace(temporary, path)
 
 def load(folder, release=None, trusted_receipts=None, manifest=None):
+    # trusted_receipts remains a CLI compatibility argument, never an update gate.
     folder = Path(folder).resolve()
     m = describe(folder, manifest)
     def checked(record):
@@ -94,14 +86,12 @@ def load(folder, release=None, trusted_receipts=None, manifest=None):
     u.firmware(fw)
     for record in m['video_images']: checked(record)
     changes = [(START, fw + b'\xff'*(END-START-len(fw)))]
-    trusted = KNOWN_APPLICATIONS | {m['firmware']['sha256']} | set(receipts(trusted_receipts))
     def plan(before, requested):
         u.require(requested == changes and len(before) == u.SIZE, 'Invalid Arcade update request')
         length = 4096 + struct.unpack_from('<I', before, START+132)[0]
         u.require(4096 < length <= END-START, 'Unrecognized installed Arcade application; backup retained, no writes')
         old = before[START:START+length]
         u.firmware(old)
-        u.require(u.sha(old) in trusted, 'Unrecognized Arcade application; backup retained, no writes')
         u.require(before[0x100000:0x100008] == b'NBCACHE1', 'Missing compatible Arcade recovery cache')
         size, crc = struct.unpack_from('<II', before, 0x100008)
         u.require(size == 907418, 'Invalid Arcade recovery size')
@@ -109,7 +99,7 @@ def load(folder, release=None, trusted_receipts=None, manifest=None):
         u.require(zlib.crc32(core) == crc and u.sha(core) in {r['sha256'] for r in m['video_images']},
                   'Unrecognized or damaged Arcade recovery image')
         marker = before[0x100040:0x100060]
-        u.require(marker[:8] == b'S16SAVE1' and struct.unpack_from('<II', marker, 8) == (28, crc)
+        u.require(marker[:8] == b'S16SAVE1' and struct.unpack_from('<II', marker, 8) == (RECOVERY_PROTOCOL, crc)
                   and zlib.crc32(marker[:28]) == struct.unpack_from('<I', marker, 28)[0],
                   'Arcade recovery marker must use protocol 28')
         after = bytearray(before)

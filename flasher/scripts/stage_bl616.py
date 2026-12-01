@@ -21,13 +21,14 @@ print(check.stdout,end='')
 # Check the frozen native executable, not just the source tree's unit tests.
 sys.path.insert(0,str(root/'scripts/bl616'))
 import arcade_bundle
-lines=[line.removeprefix('ARCADE_APPLICATIONS ') for line in check.stdout.splitlines() if line.startswith('ARCADE_APPLICATIONS ')]
-if len(lines)!=1 or json.loads(lines[0])!=sorted(arcade_bundle.KNOWN_APPLICATIONS):
-    raise SystemExit('Packaged helper has an outdated Arcade application list')
+lines=[line.removeprefix('ARCADE_POLICY ') for line in check.stdout.splitlines() if line.startswith('ARCADE_POLICY ')]
+expected_policy=dict(policy=arcade_bundle.UPDATE_POLICY, recovery_protocol=arcade_bundle.RECOVERY_PROTOCOL, history_required=False)
+if len(lines)!=1 or json.loads(lines[0])!=expected_policy:
+    raise SystemExit('Packaged helper has an outdated Arcade compatibility policy')
 (out/'helper-validation.json').write_text(json.dumps(dict(
     version=json.loads((root/'package.json').read_text())['version'],
     platform=sys.platform,helper_sha256=hashlib.sha256(exe.read_bytes()).hexdigest(),
-    packaged_arcade_applications=json.loads(lines[0]),packaged_helper_self_check=True,
+    arcade_policy=json.loads(lines[0]),packaged_helper_self_check=True,
     source_sha256={p.name:hashlib.sha256(p.read_bytes()).hexdigest()
                    for p in sorted((root/'scripts/bl616').glob('*.py')) if not p.name.startswith('test_')},
     hardware_tested=False),indent=2)+'\n')

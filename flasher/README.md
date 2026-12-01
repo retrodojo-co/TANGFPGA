@@ -129,14 +129,18 @@ the bundled native programmer and USB libraries. The programmer executable is
 checked before the first setup write.
 
 
-## 0.3.2 — Arcade r17/r18 compatibility
+## 0.3.2 — device-based Arcade compatibility
 
-Both native installers recognise the audited r17/r18 Arcade applications. This
-fixes the refusal “Unrecognized Arcade application; backup retained, no writes”
-when upgrading a valid r18 installation. Unknown applications remain blocked;
-full backup, firmware integrity, recovery-cache checks and protected-region
-preservation remain required. The Windows no-console-window fix is retained.
+Arcade updates recognise the installation using its valid firmware and verified
+on-device recovery layout/protocol. No application hash whitelist or local
+update history is required, including when alternating Mac and Windows.
+Existing history may still be recorded for diagnostics. Console update rules
+are unchanged. Full backup, firmware integrity, compatible recovery-image hash,
+protocol 28 marker and application-only writes remain mandatory. Blank boards,
+corrupt firmware and incompatible recovery layouts are refused.
 
-The version is 0.3.2 in the UI, app metadata and installer names. Native builds
-verify that the frozen helper contains the current trusted-application list;
-platform validation JSON files are included with the release artifacts.
+The version is 0.3.2 in the UI, app metadata and installer names. Both native
+builds verify the compatibility policy in the actual packaged helper. The
+0.3.1 Windows no-console-window fix is retained. Physical flashing still needs
+manual board testing. Firmware bundles must include the compatible recovery
+reference images for the installations they support.

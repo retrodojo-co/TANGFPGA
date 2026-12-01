@@ -1,12 +1,14 @@
 # TangFPGA Flasher 0.3.2 — release candidate
 
-Recognises verified Arcade r17/r18 applications in macOS and Windows helpers.
-The packaged native helper is checked against the source application's trusted
-list during each build. The 0.3.1 Windows no-console-window fix is retained.
+Arcade updates use on-device firmware/recovery compatibility rather than a
+per-computer application whitelist/history. Mac and Windows builds verify this
+policy in the packaged native helper. Backup, firmware integrity, recovery
+image/protocol checks and protected-region preservation remain mandatory.
+Console update rules and the Windows no-console-window fix are unchanged.
 
-Targets: macOS Apple Silicon DMG and Windows x64 NSIS installer. CI builds and
-validation reports establish packaging and software checks. Physical flashing
-and Windows install/uninstall UI testing must be reported separately.
+Targets: macOS Apple Silicon DMG and Windows x64 NSIS installer. CI checks
+software and installer payloads. Physical flashing and installer UI tests must
+be reported separately.
 
 ---
 
