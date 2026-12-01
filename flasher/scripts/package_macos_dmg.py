@@ -57,7 +57,9 @@ def package(app, output):
         try:
             size=layout['windowSize']
             artwork_alias=Alias.for_file(str(mount/'.background/install.png'))
-            if artwork_alias.target.posix_path != '/.background/install.png':
+            alias_path=artwork_alias.target.posix_path
+            if isinstance(alias_path,bytes):alias_path=alias_path.decode('utf-8')
+            if alias_path != '/.background/install.png':
                 raise RuntimeError('Background alias must resolve inside the mounted image')
             with DSStore.open(str(mount/'.DS_Store'),'w+') as store:
                 store['.']['vSrn']=('long',1)
