@@ -6,6 +6,14 @@ TANGFPGA is a firmware project for Sipeed Tang FPGA boards. Each product targets
 a specific board and has its own firmware, menu, core compatibility and release
 history.
 
+## TANGFPGA Arcade System
+
+**TANGFPGA Arcade System** is the arcade-focused TANGFPGA project for the
+**Sipeed Tang Nano 20K with BL616**. Development covers System 16A, System 16B
+and CPS1 arcade platforms. Firmware and game compatibility are under
+validation. Installation requirements and validated compatibility will be
+specified in the release notes for each approved Arcade System package.
+
 ## Hardware and downloads
 
 | Product | Target board | Project status | Firmware downloads |
