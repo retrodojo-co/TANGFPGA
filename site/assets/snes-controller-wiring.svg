@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 720" role="img" aria-labelledby="title desc">
+<title id="title">SNES controller wiring for the Tang Nano 20K CPS1 build</title>
+<desc id="desc">Functional wiring diagram, not a connector face view. SNES pin 1 connects to 5 volts, pin 7 to common ground. Pin 2 clock connects through a 3.3-to-5-volt translator to Tang GPIO 27 for player 1 or 26 for player 2. Pin 3 latch connects through a 3.3-to-5-volt translator to GPIO 28 or 29. Pin 4 data connects through a 5-to-3.3-volt translator to GPIO 25 or 30. Pins 5 and 6 are unused for a standard pad.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#ddd"/></marker></defs>
+<rect width="1080" height="720" rx="14" fill="#101012"/>
+<g font-family="system-ui, sans-serif" fill="#fafafa">
+<text x="35" y="46" font-size="25" font-weight="700">SNES controller → Tang Nano 20K</text>
+<text x="35" y="79" font-size="17" fill="#b9b9be">CPS1 development pin map · standard 5 V pad with a suitable level-shifting interface</text>
+<rect x="30" y="112" width="285" height="485" rx="10" fill="#1d1d20" stroke="#414146"/>
+<rect x="758" y="112" width="292" height="485" rx="10" fill="#1d1d20" stroke="#414146"/>
+<text x="50" y="148" font-size="21" font-weight="700">SNES numbered contacts</text>
+<text x="778" y="148" font-size="21" font-weight="700">Tang board labels</text>
+<g font-size="20"><text x="50" y="206">1 · VCC</text><text x="50" y="276">7 · GND</text><text x="50" y="356">2 · CLOCK</text><text x="50" y="436">3 · LATCH</text><text x="50" y="516">4 · DATA</text><text x="50" y="574" fill="#b9b9be">5 / 6 · leave unconnected</text>
+<text x="778" y="206">5V · controller supply</text><text x="778" y="276">GND · common ground</text><text x="778" y="356">27 (P1) / 26 (P2)</text><text x="778" y="436">28 (P1) / 29 (P2)</text><text x="778" y="516">25 (P1) / 30 (P2)</text></g>
+<path d="M758 200H315" stroke="#ff5261" stroke-width="3" fill="none" marker-end="url(#arrow)"/>
+<text x="488" y="188" font-size="16" fill="#ff8a94">5 V supply</text>
+<path d="M315 270H758" stroke="#aaa" stroke-width="3" fill="none"/>
+<text x="477" y="257" font-size="16" fill="#b9b9be">shared ground</text>
+<rect x="410" y="302" width="255" height="252" rx="9" fill="#272729" stroke="#ff6872" stroke-width="2"/>
+<g fill="none" stroke="#ddd" stroke-width="3" marker-end="url(#arrow)"><path d="M758 350H665"/><path d="M410 350H315"/><path d="M758 430H665"/><path d="M410 430H315"/><path d="M315 510H410"/><path d="M665 510H758"/></g>
+<g font-size="17" text-anchor="middle"><text x="538" y="330" font-weight="700">LEVEL-SHIFTING INTERFACE</text><text x="538" y="365">CLOCK: 3.3 V → 5 V</text><text x="538" y="445">LATCH: 3.3 V → 5 V</text><text x="538" y="525">DATA: 5 V → 3.3 V</text></g>
+<text x="35" y="632" font-size="18" fill="#ffe000">Do not connect a 5 V controller DATA signal directly to FPGA GPIO.</text>
+<text x="35" y="665" font-size="17" fill="#b9b9be">Functional connections only: contact positions are not shown. Plug and socket views are mirrored.</text>
+<text x="35" y="694" font-size="17" fill="#b9b9be">Numbers 25–30 are FPGA / board GPIO labels, not sequential header positions. P1 / P2 = player.</text>
+</g></svg>

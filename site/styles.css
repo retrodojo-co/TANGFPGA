@@ -2,3 +2,5 @@
 
 /* Match the GitHub / flasher wordmark and four-colour brand stripe. */
 header{background:#000;position:relative}header::after{content:"";display:block;height:3px;background:linear-gradient(90deg,#ff101d 0 24%,#000 24% 25%,#0085ff 25% 49%,#000 49% 50%,#00df28 50% 74%,#000 74% 75%,#ffe000 75%)}nav img{width:280px;height:auto}.button.primary{background:#ff2535;border-color:#ff2535;color:#fff}.button.primary:hover{background:#d71929}.eyebrow{color:#ff6872}@media(max-width:620px){nav img{width:240px}}
+
+.wiring-figure{margin:30px 0}.wiring-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px}.wiring-figure img{display:block;width:100%;min-width:780px;height:auto}.wiring-figure figcaption,.wiring-sources{font-size:1rem;color:var(--muted)}.wiring-figure figcaption{margin-top:12px}
