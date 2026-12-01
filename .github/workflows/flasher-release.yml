@@ -92,6 +92,11 @@ jobs:
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml --features desktop
       - name: Build installer
         run: npm run tauri build -- --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+      - name: Apply Mac drag-to-install layout
+        if: runner.os == 'macOS'
+        run: |
+          python -m pip install -r scripts/requirements-macos-dmg.txt
+          python scripts/package_macos_dmg.py --app "src-tauri/target/${{ matrix.target }}/release/bundle/macos/TangFPGA Flasher.app" --output "src-tauri/target/${{ matrix.target }}/release/bundle/dmg/TangFPGA Flasher_$(node -p 'require("./package.json").version')_aarch64.dmg"
       - name: Verify packaged Mac helper
         if: runner.os == 'macOS'
         run: python scripts/verify_packaged_helper.py --helper "src-tauri/target/${{ matrix.target }}/release/bundle/macos/TangFPGA Flasher.app/Contents/Resources/resources/bl616/nanoblast-bl616/nanoblast-bl616" --proof src-tauri/resources/bl616/helper-validation.json --output artifacts/packaged-helper-validation.json
