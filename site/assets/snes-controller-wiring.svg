@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 720" role="img" aria-labelledby="title desc">
-<title id="title">SNES controller wiring for the Tang Nano 20K CPS1 build</title>
+<title id="title">SNES controller wiring for Tang Nano 20K System 16 and CPS1</title>
 <desc id="desc">Functional wiring diagram, not a connector face view. SNES pin 1 connects to 5 volts, pin 7 to common ground. Pin 2 clock connects through a 3.3-to-5-volt translator to Tang GPIO 27 for player 1 or 26 for player 2. Pin 3 latch connects through a 3.3-to-5-volt translator to GPIO 28 or 29. Pin 4 data connects through a 5-to-3.3-volt translator to GPIO 25 or 30. Pins 5 and 6 are unused for a standard pad.</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#ddd"/></marker></defs>
 <rect width="1080" height="720" rx="14" fill="#101012"/>
 <g font-family="system-ui, sans-serif" fill="#fafafa">
 <text x="35" y="46" font-size="25" font-weight="700">SNES controller → Tang Nano 20K</text>
-<text x="35" y="79" font-size="17" fill="#b9b9be">CPS1 development pin map · standard 5 V pad with a suitable level-shifting interface</text>
+<text x="35" y="79" font-size="17" fill="#b9b9be">System 16 / CPS1 pin map · standard 5 V pad with a suitable level-shifting interface</text>
 <rect x="30" y="112" width="285" height="485" rx="10" fill="#1d1d20" stroke="#414146"/>
 <rect x="758" y="112" width="292" height="485" rx="10" fill="#1d1d20" stroke="#414146"/>
 <text x="50" y="148" font-size="21" font-weight="700">SNES numbered contacts</text>
