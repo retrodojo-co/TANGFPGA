@@ -19,6 +19,7 @@ specified in the release notes for each approved Arcade System package.
 | Product | Target board | Project status | Firmware downloads |
 | --- | --- | --- | --- |
 | **TANGFPGA 9K** | Sipeed Tang Nano 9K | Planned | [Releases](https://github.com/retrodojo-co/TANGFPGA/releases?q=9k-v) · look for `9k-v…` |
+| **TANGFPGA Entertainment System** | Sipeed Tang Nano 20K | Planned | [Releases](https://github.com/retrodojo-co/TANGFPGA/releases?q=20k-v) · look for `20k-v…` |
 | **TANGFPGA Arcade System** | Sipeed Tang Nano 20K with BL616 | r27 hardware-test prerelease | [Download r27](https://github.com/retrodojo-co/TANGFPGA/releases/tag/arcade-r27) |
 | **TANGFPGA 60K** | Sipeed Tang Console with Mega 60K SOM | Planned | [Releases](https://github.com/retrodojo-co/TANGFPGA/releases?q=60k-v) · look for `60k-v…` |
 
