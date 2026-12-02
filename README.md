@@ -19,7 +19,7 @@ specified in the release notes for each approved Arcade System package.
 | Product | Target board | Project status | Firmware downloads |
 | --- | --- | --- | --- |
 | **TANGFPGA 9K** | Sipeed Tang Nano 9K | Planned | [Releases](https://github.com/retrodojo-co/TANGFPGA/releases?q=9k-v) · look for `9k-v…` |
-| **TANGFPGA 20K** | Sipeed Tang Nano 20K | Development baseline established | [Releases](https://github.com/retrodojo-co/TANGFPGA/releases?q=20k-v) · look for `20k-v…` |
+| **TANGFPGA Arcade System** | Sipeed Tang Nano 20K with BL616 | In development | [Firmware releases](https://github.com/retrodojo-co/TANGFPGA/releases?q=Arcade) · awaiting an approved package |
 | **TANGFPGA 60K** | Sipeed Tang Console with Mega 60K SOM | Planned | [Releases](https://github.com/retrodojo-co/TANGFPGA/releases?q=60k-v) · look for `60k-v…` |
 
 Firmware downloads will appear after the first approved release for each board.
@@ -28,10 +28,8 @@ module before selecting a package.
 
 ## FPGA cores
 
-The 20K development baseline includes NES / Famicom, Master System / Game Gear
-and Game Boy / Game Boy Colour. SNES is experimental in that baseline.
-Released core support will be listed by version in the
-[compatibility matrix](docs/compatibility/README.md).
+Arcade System development covers System 16A, System 16B and CPS1.
+Core and game compatibility will be documented per approved firmware release.
 
 ## Installation
 
@@ -51,12 +49,11 @@ There are currently no TANGFPGA firmware releases.
 - Firmware packages are specific to their target board and hardware revisions.
 - TANGFPGA has yet to publish a validated core, controller or display
   compatibility list.
-- SNES remains experimental in the 20K development baseline.
 
 ## Roadmap
 
-- Validate the 20K firmware, menu and cores on hardware and document installation
-  and recovery.
+- Validate the Arcade System firmware, menu and cores on Nano 20K hardware
+  and document installation and recovery.
 - Bring up independent boot and menu implementations for 9K and 60K.
 - Publish per-board firmware packages and expand the compatibility matrices as
   validation is completed.
@@ -65,8 +62,17 @@ See [licensing](LICENSE) for the scope of this documentation repository.
 
 ## TangFPGA Flasher
 
-The [TangFPGA Flasher](flasher/README.md) desktop app is based on NANOBLAST
-Flasher, with Mac Apple Silicon and Windows x64 packaging. Version 0.3.0
-supports console and Arcade updates, first installation and switching between
-them on Tang Nano 20K. 9K and 60K require separate support. See its [release status](flasher/docs/release-status.md)
-for available installers and validation limits.
+TangFPGA Flasher is the desktop app for firmware installation and updates on
+Sipeed Tang Nano 20K. The latest published version is **0.3.2**, available as a
+**prerelease** for **macOS Apple Silicon** and **Windows x64**.
+
+Version 0.3.2 checks an existing Arcade installation's firmware and recovery
+layout on the board, enabling compatible updates across Mac and Windows.
+It retains full flash backups, package validation and application-only Arcade
+updates. Physical hardware testing remains pending. The Mac app is ad-hoc
+signed and not notarized, and the Windows installer is unsigned.
+
+Download the installers and SHA-256 checksums from the
+[Flasher 0.3.2 release](https://github.com/retrodojo-co/TANGFPGA/releases/tag/flasher-v0.3.2).
+Follow its release notes for installation and update requirements. Nano 9K
+and Console 60K require separate Flasher support.
