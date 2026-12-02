@@ -19,10 +19,11 @@ specified in the release notes for each approved Arcade System package.
 | Product | Target board | Project status | Firmware downloads |
 | --- | --- | --- | --- |
 | **TANGFPGA 9K** | Sipeed Tang Nano 9K | Planned | [Releases](https://github.com/retrodojo-co/TANGFPGA/releases?q=9k-v) · look for `9k-v…` |
-| **TANGFPGA Arcade System** | Sipeed Tang Nano 20K with BL616 | In development | [Firmware releases](https://github.com/retrodojo-co/TANGFPGA/releases?q=Arcade) · awaiting an approved package |
+| **TANGFPGA Arcade System** | Sipeed Tang Nano 20K with BL616 | r27 hardware-test prerelease | [Download r27](https://github.com/retrodojo-co/TANGFPGA/releases/tag/arcade-r27) |
 | **TANGFPGA 60K** | Sipeed Tang Console with Mega 60K SOM | Planned | [Releases](https://github.com/retrodojo-co/TANGFPGA/releases?q=60k-v) · look for `60k-v…` |
 
-Firmware downloads will appear after the first approved release for each board.
+Arcade System r27 is available as a hardware-test prerelease. Other platform
+firmware downloads will appear after their first approved releases.
 Use the [hardware guide](docs/hardware/README.md) to identify your board and
 module before selecting a package.
 
@@ -42,7 +43,9 @@ specified per release.
 
 See the [release index](docs/releases/README.md) or browse
 [all GitHub Releases](https://github.com/retrodojo-co/TANGFPGA/releases).
-There are currently no TANGFPGA firmware releases.
+[Arcade System r27](https://github.com/retrodojo-co/TANGFPGA/releases/tag/arcade-r27) is the first public Arcade firmware prerelease.
+Hardware validation remains pending. See its release notes for installation
+and known limitations.
 
 ## Known limitations
 
