@@ -8,11 +8,15 @@ history.
 
 ## TANGFPGA Arcade System
 
-**TANGFPGA Arcade System** is the arcade-focused TANGFPGA project for the
-**Sipeed Tang Nano 20K with BL616**. Development covers System 16A, System 16B
-and CPS1 arcade platforms. Firmware and game compatibility are under
-validation. Installation requirements and validated compatibility will be
-specified in the release notes for each approved Arcade System package.
+**TANGFPGA Arcade System r32** targets the **Sipeed Tang Nano 20K + BL616**.
+The firmware and SD package now share revision r32. The exact included CPS1
+VGA image was confirmed to resolve flashing during ROM loading and gameplay
+on the tested setup. Core-check progress is visible during the initial read.
+
+See the **[Arcade System installation and INI guide](docs/arcade-system/README.md)**
+for firmware/SD installation, 480p/720p/15 kHz/VGA settings, source and validation
+scope. This is a prerelease; the VGA result does not validate every output,
+system or game. The flasher and ROMs are not included in the firmware package.
 
 ## Hardware and downloads
 
@@ -20,10 +24,10 @@ specified in the release notes for each approved Arcade System package.
 | --- | --- | --- | --- |
 | **TANGFPGA 9K** | Sipeed Tang Nano 9K | Planned | [Releases](https://github.com/retrodojo-co/TANGFPGA/releases?q=9k-v) · look for `9k-v…` |
 | **TANGFPGA Entertainment System** | Sipeed Tang Nano 20K | Planned | [Releases](https://github.com/retrodojo-co/TANGFPGA/releases?q=20k-v) · look for `20k-v…` |
-| **TANGFPGA Arcade System** | Sipeed Tang Nano 20K with BL616 | r27 hardware-test prerelease | [Download r27](https://github.com/retrodojo-co/TANGFPGA/releases/tag/arcade-r27) |
+| **TANGFPGA Arcade System** | Sipeed Tang Nano 20K with BL616 | r32 prerelease; CPS1 VGA flashing fix confirmed | [Download r32](https://github.com/retrodojo-co/TANGFPGA/releases/tag/arcade-r32) |
 | **TANGFPGA 60K** | Sipeed Tang Console with Mega 60K SOM | Planned | [Releases](https://github.com/retrodojo-co/TANGFPGA/releases?q=60k-v) · look for `60k-v…` |
 
-Arcade System r27 is available as a hardware-test prerelease. Other platform
+Arcade System r32 is available as a public prerelease. Other platform
 firmware downloads will appear after their first approved releases.
 Use the [hardware guide](docs/hardware/README.md) to identify your board and
 module before selecting a package.
@@ -31,7 +35,9 @@ module before selecting a package.
 ## FPGA cores
 
 Arcade System development covers System 16A, System 16B and CPS1.
-Core and game compatibility will be documented per approved firmware release.
+The included CPS1 profile targets Hyper Fighting USA 921209 with SNES-style
+controllers. See [Arcade System compatibility and validation](docs/arcade-system/README.md#scope-and-validation)
+for the limits of the current release.
 
 ## Installation
 
@@ -44,15 +50,16 @@ specified per release.
 
 See the [release index](docs/releases/README.md) or browse
 [all GitHub Releases](https://github.com/retrodojo-co/TANGFPGA/releases).
-[Arcade System r27](https://github.com/retrodojo-co/TANGFPGA/releases/tag/arcade-r27) is the first public Arcade firmware prerelease.
-Hardware validation remains pending. See its release notes for installation
-and known limitations.
+[Arcade System r32](https://github.com/retrodojo-co/TANGFPGA/releases/tag/arcade-r32)
+aligns firmware/SD revisions and includes the confirmed CPS1 VGA clock-forwarding
+fix. [r27](https://github.com/retrodojo-co/TANGFPGA/releases/tag/arcade-r27) remains
+available as the earlier public prerelease. See release notes for tested scope.
 
 ## Known limitations
 
 - Firmware packages are specific to their target board and hardware revisions.
-- TANGFPGA has yet to publish a validated core, controller or display
-  compatibility list.
+- Hardware confirmation is limited to the combinations stated in each release;
+  r32 records the CPS1 pc_vga flashing fix on the reported setup.
 
 ## Roadmap
 
