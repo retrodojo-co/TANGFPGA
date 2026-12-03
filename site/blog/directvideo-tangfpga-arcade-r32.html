@@ -1,0 +1,63 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Bringing DirectVideo to TangFPGA Arcade System — TANGFPGA</title><meta name="description" content="How TangFPGA implemented CPS1 DirectVideo: native raster, VGA scan doubling, sync corrections and matched HDMI clock serialization. Includes the r32 pre-release."><link rel="stylesheet" href="../styles.css"><link rel="icon" href="../assets/tangfpga.png" type="image/png"></head><body><a class="skip" href="#main">Skip to content</a><header><nav class="wrap" aria-label="Main navigation"><a href="../" aria-label="TANGFPGA home"><img src="../assets/tangfpga.png" alt="TANGFPGA" width="2172" height="724"></a><div class="links"><a href="../#journal">Blog</a><a href="https://github.com/retrodojo-co/TANGFPGA">GitHub</a><a href="https://github.com/retrodojo-co/TANGFPGA/releases">Releases</a></div></nav></header>
+<main id="main" class="wrap"><article class="article">
+<div class="eyebrow">Development journal · DirectVideo</div><h1>Bringing DirectVideo to TangFPGA Arcade System</h1>
+<p class="muted"><time datetime="2026-12-03">3 December 2026</time> · By RetroDojo</p>
+<p class="lead">Getting an arcade picture onto a CRT meant more than choosing a resolution. We had to preserve the core’s raster, double scanlines for VGA, keep sync consistent, and align the outgoing clock with the video data.</p>
+<aside class="notice"><strong>Available in the r32 pre-release.</strong> The CPS1 VGA flashing reported during loading and gameplay is resolved on the tested HP CRT and adapter setup. <a href="https://github.com/retrodojo-co/TANGFPGA/releases/tag/arcade-r32">Get TangFPGA Arcade System r32 and its release notes</a>. This result does not establish compatibility with every CRT, adapter, game or output mode.</aside>
+<nav class="toc" aria-label="Article contents"><a href="#path">The video path</a><a href="#fixes">What needed fixing</a><a href="#clock">The r32 clock change</a><a href="#setup">Using DirectVideo</a><a href="#scope">Testing and credits</a></nav>
+<section id="path"><h2>From the arcade raster to a CRT</h2>
+<p>TangFPGA Arcade System supports Sega System 16 and Capcom CPS1 on the Tang Nano 20K. HDMI 480p and 720p provide options for modern displays. DirectVideo takes a different path: it carries the core’s picture and sync through a compatible HDMI-to-analogue adapter to a CRT.</p>
+<p>The Nano still sends a digital TMDS signal through its HDMI connector; the adapter converts it to analogue RGB and sync. DirectVideo does not turn the connector into an analogue output, and an arbitrary HDMI-to-VGA converter is not guaranteed to accept these custom timings.</p>
+<p>This implementation work concentrated on the CPS1 output path. The core supplies an 8 MHz native pixel stream with 512 pixel periods per line. A small asynchronous FIFO carries colour, blanking and sync into a 32 MHz output-clock domain. Repeating each native pixel four times preserves the line duration while giving the digital transport the clock it needs.</p>
+<div class="table-scroll"><table><caption>The two CPS1 DirectVideo paths</caption><thead><tr><th scope="col">Mode</th><th scope="col">Processing</th><th scope="col">Intended display</th></tr></thead><tbody>
+<tr><th scope="row"><code>tv_rgb</code></th><td>Native raster; approximately 15.625 kHz horizontal; composite sync</td><td>Compatible RGB/SCART CRT through a suitable adapter and cable</td></tr>
+<tr><th scope="row"><code>pc_vga</code></th><td>Each source line drawn twice; 31.25 kHz horizontal; separate H/V sync</td><td>Compatible VGA CRT through a suitable HDMI-to-analogue adapter</td></tr>
+</tbody></table></div>
+<p>The VGA path stores two scanlines and reads each completed line twice. It does not need a full-frame scaling buffer for this conversion. With 524 output lines per field, its refresh rate is approximately 59.64 Hz. That is a custom arcade-derived raster, rather than standard HDMI 480p timing.</p>
+</section>
+<section id="fixes"><h2>Fixing sync and the loading display</h2>
+<p>The first DirectVideo tests were unsuccessful. The CRT showed a rolling or split image, followed by intermittent breakup that remained visible during both ROM loading and gameplay. Those observations guided separate fixes.</p>
+<h3>One vertical-sync pulse per field</h3>
+<p>The scan doubler repeated a vertical-sync transition along with both copies of a source line. A transition during horizontal blanking could produce three falling edges in a field instead of one.</p>
+<p>The correction stores a single vertical-sync level with each completed line buffer, pipelines it with the pixel read, and holds it through both copies. The regression checks one vertical-sync pulse and 524 horizontal pulses per settled field; the original implementation reproduces the extra pulses.</p>
+<h3>Making loading text fit the native picture</h3>
+<p>The loading overlay had a different problem. Its text renderer advances by counting coordinate changes and dividing that count by three. DirectVideo jumped the vertical coordinate by three in one clock, so the renderer saw only one change. The title was misplaced and progress text was clipped.</p>
+<p>Presenting three consecutive single-coordinate steps during blanking lets the renderer advance correctly for each native scanline. Tests cover all 224 visible source lines and the FIFO. That fixed the loading layout, but it did not resolve the remaining flashing.</p>
+</section>
+<section id="clock"><h2>The r32 change: matching the clock and data paths</h2>
+<p>Because the breakup also appeared on the loading screen, the common video-output path needed investigation. An audio-disabled DVI diagnostic still flashed, so removing HDMI audio packets was not the answer. r32 returns to the audio-enabled baseline.</p>
+<p>The three video-data channels already passed through Gowin <code>OSER10</code> serializers. The HDMI clock output, however, was driven from the raw pixel clock. That gave clock and data different forwarding paths.</p>
+<p>The correction sends the repeating ten-bit word <code>0000011111</code> through a fourth <code>OSER10</code>, configured with the same pixel clock, fast clock and reset as the data serializers. Its output drives the differential HDMI clock buffer. The forwarded clock now takes a matching serialization path.</p>
+<pre><code>Previous path
+RGB symbols  → three OSER10 serializers → HDMI data pairs
+Pixel clock  → raw clock forwarding    → HDMI clock pair
+
+r32 CPS1 VGA path
+RGB symbols  → three OSER10 serializers → HDMI data pairs
+0000011111   → fourth OSER10 serializer → HDMI clock pair</code></pre>
+<p>Simulation with Gowin’s serializer and clock-divider models demonstrated a clock/data phase difference in the old path. The matched path passes alignment, clock-period and duty-cycle checks, and netlist tracing confirms the fourth serializer reaches the clock output.</p>
+<p><strong>Hardware testing then confirmed that the r32 CPS1 VGA image resolved the reported flashing during loading and gameplay on the HP CRT/adapter setup.</strong> The simulation identifies a concrete forwarding mismatch; it does not model every cable, adapter or board effect. The hardware result is evidence for this tested combination, rather than a universal CRT-compatibility claim.</p>
+</section>
+<section id="setup"><h2>Using DirectVideo in r32</h2>
+<p>Download the <a href="https://github.com/retrodojo-co/TANGFPGA/releases/tag/arcade-r32">complete r32 pre-release ZIP and SHA-256 checksum</a>. Use <a href="https://github.com/retrodojo-co/TANGFPGA/releases/tag/flasher-v0.3.2">TangFPGA Flasher 0.3.2</a> or a later version with Arcade System support, following the release’s installation and backup instructions. The flasher and game ROMs are supplied separately.</p>
+<p>With the board powered off, back up the SD card and copy the contents of the release’s <code>SD-card/</code> folder to its root. The supplied root INI defaults to HDMI 720p. For VGA, copy <code>Presets/direct31/tangfpga.ini</code> to the SD root, or set these options in your existing configuration:</p>
+<pre><code>[console]
+system=cps1
+save_boot_core=off
+
+[video]
+output=direct_video
+direct_video=pc_vga</code></pre>
+<p>This excerpt selects the system and output; keep the matching <code>[cps1]</code> game selection from the supplied preset. The r32 CPS1 profile and confirmed setup use Hyper Fighting USA 921209. Other game layouts are not established by that result. Eject the card and cold boot in normal mode. The application banner should show r32.</p>
+<p>Use <code>pc_vga</code>, not <code>vga_pc</code>. The <code>hdmi_mode</code> setting is ignored when <code>output=direct_video</code>. All supplied presets use <code>save_boot_core=off</code>, so the selected FPGA image loads from SD on every boot.</p>
+<p>The <code>Presets/direct15</code> preset selects <code>direct_video=tv_rgb</code> for 15 kHz RGB/SCART. That mode needs a compatible display and connection; the successful VGA result does not validate it. RGB/SCART is not composite video or S-video.</p>
+</section>
+<section id="scope"><h2>What r32 confirms, and what remains</h2>
+<p>The public r32 package includes the exact VGA FPGA image confirmed on hardware, with application and SD-package revisions aligned to r32. Other system/output images are unchanged from the preceding full package. The rebuilt r32 application passes software checks, but physical verification of that exact firmware rebuild remains pending in the release notes.</p>
+<p>The VGA design passes sync, loading-coordinate/FIFO, pin-mapping and serializer regressions, plus internal routing checks with zero setup/hold violations at 48 MHz main and 32 MHz pixel clocks. These checks complement the monitor test; they do not certify all external hardware or every game.</p>
+<p>The firmware also separates <em>Checking core file</em> progress from <em>Staging core image</em> progress. This makes the initial full-file read visible. It does not speed up the SD card or skip validation.</p>
+<p>Game testing is ongoing, and a compatible-games list will follow. The <a href="https://github.com/retrodojo-co/TANGFPGA/releases/tag/arcade-r32">r32 release notes</a> and <a href="https://github.com/retrodojo-co/TANGFPGA/blob/main/docs/arcade-system/README.md">Arcade System setup guide</a> describe the package’s scope. Corresponding source, validation reports and checksums are included in the release.</p>
+<h3>Built on the original developers’ work</h3>
+<p>The arcade cores and JTFRAME foundation come from <strong>Jose Tejada Gomez (Jotego) and the JTCORES contributors</strong>; see <a href="https://github.com/jotego/jtcores">JTCORES and its original credits</a>. TANGFPGA also grew from <strong>Nand2Mario’s</strong> pioneering Tang retro-gaming work through <a href="https://github.com/nand2mario/nestang">NESTang</a> and <a href="https://github.com/nand2mario/snestang">SNESTang</a>. Credit remains with the original developers of the cores and supporting HDL components.</p>
+<p><a class="button primary" href="https://github.com/retrodojo-co/TANGFPGA/releases/tag/arcade-r32">Get the r32 pre-release</a><a class="button" href="tangfpga-arcade-system-pre-release.html">About the Arcade System</a></p>
+</section></article></main><footer><div class="wrap"><a href="../">TANGFPGA project journal</a><span>DirectVideo development · r32 pre-release</span></div></footer></body></html>
