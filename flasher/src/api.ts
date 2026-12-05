@@ -52,6 +52,20 @@ export class Simulator {
       this.scenario = action.scenario;
       return null;
     }
+    if (action.type === "flash_system") {
+      if (this.pending) throw new Error("Finish the pending installation first.");
+      if (!this.selectedRelease) throw new Error("Choose a system release first.");
+      if (action.confirmation !== `FLASH NANO20K ${action.port}`) throw new Error("Explicit Nano 20K system replacement confirmation required.");
+      if (this.scenario === "disconnected") throw new Error("Simulated device disconnected.");
+      const target = this.selectedRelease.kind === "arcade" ? "arcade" : "console";
+      if (["first_install", "switch_system"].includes(this.scenario)) {
+        const pending = await this.perform({type:"prepare_system",port:action.port,identity:action.identity,
+          confirmation:`INSTALL ${target.toUpperCase()} NANO20K ${action.port}`});
+        return {...pending as PendingInstall, route:"install"};
+      }
+      const result = await this.perform({type:"install_setup",port:action.port,identity:action.identity,confirmation:`UPDATE ${action.port}`});
+      return {...result as object,route:"update",phase:"complete",target};
+    }
     if (action.type === "prepare_system") {
       if (this.pending) throw new Error("Finish the pending installation first.");
       if (!this.selectedRelease) throw new Error("Choose a system release first.");

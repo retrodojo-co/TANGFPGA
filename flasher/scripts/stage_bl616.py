@@ -25,10 +25,13 @@ lines=[line.removeprefix('ARCADE_POLICY ') for line in check.stdout.splitlines()
 expected_policy=dict(policy=arcade_bundle.UPDATE_POLICY, recovery_protocol=arcade_bundle.RECOVERY_PROTOCOL, history_required=False)
 if len(lines)!=1 or json.loads(lines[0])!=expected_policy:
     raise SystemExit('Packaged helper has an outdated Arcade compatibility policy')
+system_flash_policy='automatic-update-or-install-v1'
+if 'SYSTEM_FLASH_POLICY '+system_flash_policy not in check.stdout.splitlines():
+    raise SystemExit('Packaged helper lacks automatic system flashing')
 (out/'helper-validation.json').write_text(json.dumps(dict(
     version=json.loads((root/'package.json').read_text())['version'],
     platform=sys.platform,helper_sha256=hashlib.sha256(exe.read_bytes()).hexdigest(),
-    arcade_policy=json.loads(lines[0]),packaged_helper_self_check=True,
+    arcade_policy=json.loads(lines[0]),system_flash_policy=system_flash_policy,packaged_helper_self_check=True,
     source_sha256={p.name:hashlib.sha256(p.read_bytes()).hexdigest()
                    for p in sorted((root/'scripts/bl616').glob('*.py')) if not p.name.startswith('test_')},
     hardware_tested=False),indent=2)+'\n')

@@ -1,3 +1,14 @@
+# TangFPGA Flasher 0.3.3 — automatic system flashing candidate
+
+A single Flash selected system action chooses a validated quick update or the
+existing complete installation sequence. The operation selector is removed.
+Board confirmation, complete backups, protected regions, FPGA identity checks
+and explicit reconnect steps remain. Transport and verification failures stop
+without falling back to a full installation.
+
+Software model/frontend checks and native build verification are recorded in
+the feature pull request. Physical board testing remains pending.
+
 # TangFPGA Flasher 0.3.2 — release candidate
 
 Arcade updates use on-device firmware/recovery compatibility rather than a

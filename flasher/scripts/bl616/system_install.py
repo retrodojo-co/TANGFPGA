@@ -181,6 +181,45 @@ def finish(args,transport_class=u.Transport):
     save(path,m);return m
 
 
+class FullInstallationRequired(Exception):
+    """A valid release needs the explicitly authorised complete installation."""
+
+
+def automatic(args, transport_class=u.Transport, primary_transport_class=PrimaryTransport, run_command=None):
+    u.require(args.release and args.current_bundle and args.output and args.port and args.identity,
+              'Missing system selection')
+    u.require(args.confirmation==f'FLASH NANO20K {args.port}',
+              'Explicit Nano 20K system replacement confirmation required')
+    u.check_port(args.port,args.identity)
+    bundle=u.selected_bundle(args.current_bundle)
+    # Validate the package before touching a device or considering a full install.
+    changes,planner=bundle.load(args.current_bundle,args.release,getattr(args,'trusted_receipts',None))
+    kind='arcade' if bundle is arcade else 'console'
+    args.output.mkdir(parents=True,exist_ok=False)
+    def choose(before,requested):
+        try:
+            return planner(before,requested)
+        except (ValueError,struct.error) as error:
+            # This runs only after a complete durable backup, before any write.
+            # Transport/read/write errors never enter this fallback.
+            raise FullInstallationRequired(str(error)) from error
+    try:
+        u.install(transport_class(args.port,args.identity,args.output),changes,args.output,choose)
+    except FullInstallationRequired:
+        print('A complete system installation is required. Preparing the guided USB steps.',flush=True)
+        from types import SimpleNamespace
+        install_args=SimpleNamespace(**vars(args))
+        install_args.output=args.output/'installation'
+        install_args.confirmation=f'INSTALL {kind.upper()} NANO20K {args.port}'
+        result=prepare(install_args,primary_transport_class,run_command)
+        return dict(result,route='install',backup=str(install_args.output))
+    receipts=getattr(args,'trusted_receipts',None)
+    if receipts:
+        try:bundle.remember(receipts,changes)
+        except Exception as error:print(f'WARNING: Flash verified but history could not be saved: {error}',flush=True)
+    return dict(route='update',phase='complete',target=kind,backup=str(args.output))
+
+
 def run(args):
     if args.system_stage=='inspect':
         u.require(args.release and args.current_bundle and not args.port and not args.identity and not args.output,'Offline package inspection requires no device arguments')
@@ -189,6 +228,7 @@ def run(args):
         info=command(exe,['-V']);u.require('openFPGALoader' in info,'Bundled FPGA programmer identity failed')
         return dict(status='OFFLINE_SYSTEM_PROFILE_PASS',target=kind,version=version,boot_sha256=u.sha(image),primary_sha256=PRIMARY_SHA,
                     controller_write_regions=[[start,start+len(data)] for start,data in changes],protected_regions=PROTECTED)
+    if args.system_stage=='auto':return automatic(args)
     if args.system_stage=='prepare':return prepare(args)
     if args.system_stage=='fpga':return fpga(args)
     return finish(args)

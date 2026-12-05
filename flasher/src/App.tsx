@@ -42,7 +42,6 @@ export default function App() {
   const [firmwarePort, setFirmwarePort] = useState<MenuPort>();
   const [programmers, setProgrammers] = useState<Device[]>([]);
   const [programmer, setProgrammer] = useState<Device>();
-  const [installation, setInstallation] = useState(false);
   const [boardConfirmed, setBoardConfirmed] = useState(false);
   const [completedKind, setCompletedKind] = useState<string>();
   const [scanning, setScanning] = useState(false);
@@ -180,19 +179,19 @@ export default function App() {
     }
   };
   const flash = async () => {
-    if (busyRef.current || scanRef.current || !firmwarePort || !snapshot?.setup_firmware) return;
+    if (busyRef.current || scanRef.current || !boardConfirmed || !firmwarePort || !snapshot?.setup_firmware) return;
     setInstalled(false);
     setBackup("");
     const result = await run(
       {
-        type: installation ? "prepare_system" : "install_setup",
+        type: "flash_system",
         port: firmwarePort.port,
         identity: firmwarePort.identity,
-        confirmation: installation ? `INSTALL ${arcade ? "ARCADE" : "CONSOLE"} NANO20K ${firmwarePort.port}` : `UPDATE ${firmwarePort.port}`,
+        confirmation: `FLASH NANO20K ${firmwarePort.port}`,
       },
-      installation ? "Prepare Nano 20K programmer" : arcade ? "Install Arcade application" : "Install firmware and cores",
+      "Flash selected system",
     );
-    if (installation && result) { setBoardConfirmed(false); await scan(); return; }
+    if (result && typeof result === "object" && "route" in result && result.route === "install") { setBoardConfirmed(false); await scan(); return; }
     if (result && typeof result === "object") {
       setInstalled(true);
       if ("backup" in result) setBackup(String(result.backup));
@@ -234,7 +233,7 @@ export default function App() {
             <span className="pixel-cursor" aria-hidden="true">
               ▶
             </span>{" "}
-            FLASHER <span className="app-version">v0.3.2</span>
+            FLASHER <span className="app-version">v0.3.3</span>
           </div>
           <button
             className="icon-button"
@@ -321,11 +320,8 @@ export default function App() {
                 {snapshot?.setup_firmware ? "Selected" : "Release file"}
               </span>
             </div>
-            <label className="install-mode">Operation<select aria-label="Flashing operation" value={installation ? "install" : "update"} disabled={locked} onChange={event => {setInstallation(event.target.value === "install");setBoardConfirmed(false);setInstalled(false);}}><option value="update">Update existing system</option><option value="install">First install / switch system</option></select></label>
             <p className="hardware-scope">20K · BL616 UPDATE<br />
-              {installation ? "Step 1 of 3: back up the controller and install the Nano 20K programmer. Remove the SD card and HDMI first." : arcade
-                ? "Application only · existing Arcade installation required. Remove SD card and disconnect HDMI before updating."
-                : "Choose a console or Arcade System release."}
+              Choose a console or Arcade release. The flasher checks the board and selects an update or full installation. Remove the SD card and HDMI first.
             </p>
             <div className="release-picker">
               <button
@@ -359,9 +355,9 @@ export default function App() {
                 "Select a downloaded ZIP or release manifest"
               )}
             </p>
-            {arcade && !installation && (
+            {arcade && (
               <p className="release-warning">
-                Recovery cache preserved. Copy the release’s SD-card files separately.
+                SD-card files must be prepared separately. Full installation may require guided USB reconnects.
                 {snapshot?.setup_firmware?.hardware_tested === false && " Hardware validation pending for this release."}
               </p>
             )}
@@ -386,13 +382,13 @@ export default function App() {
                 ))}
               </select>
             )}
-            {installation && <label className="install-confirm"><input type="checkbox" checked={boardConfirmed} disabled={locked} onChange={event => setBoardConfirmed(event.target.checked)}/>This is a Tang Nano 20K. Back up and replace its current system.</label>}
+            <label className="install-confirm"><input type="checkbox" checked={boardConfirmed} disabled={locked} onChange={event => setBoardConfirmed(event.target.checked)}/>This is a Tang Nano 20K. Back up and replace its current system.</label>
             <button
               className="primary full-width"
               disabled={
                 locked ||
                 !firmwarePort ||
-                !snapshot?.setup_firmware || (installation && !boardConfirmed)
+                !snapshot?.setup_firmware || !boardConfirmed
               }
               onClick={() => void flash()}
             >
@@ -401,7 +397,7 @@ export default function App() {
               ) : (
                 <ArrowDownToLine size={17} />
               )}
-              {installation ? "1 · Prepare Nano 20K" : arcade ? "Flash Arcade application" : "Flash firmware & cores"}
+              Flash selected system
             </button>
             {!firmwarePort && (
               <p className="connection-hint">UPDATE mode required</p>

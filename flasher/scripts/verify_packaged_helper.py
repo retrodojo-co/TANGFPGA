@@ -15,6 +15,7 @@ def verify(helper, proof):
     records = [json.loads(line.removeprefix('ARCADE_POLICY '))
                for line in check.stdout.splitlines() if line.startswith('ARCADE_POLICY ')]
     assert records == [expected['arcade_policy']], 'Installer helper has an outdated Arcade compatibility policy'
+    assert 'SYSTEM_FLASH_POLICY '+expected['system_flash_policy'] in check.stdout.splitlines(), 'Installer helper lacks automatic system flashing'
     return {**expected, 'installer_payload_verified': True}
 
 

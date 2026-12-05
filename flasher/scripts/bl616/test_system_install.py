@@ -66,6 +66,88 @@ class Install(unittest.TestCase):
         self.assertEqual(self.mcu[0x3ff000:],original_mcu[0x3ff000:])
         return finished
 
+    def auto_args(self,folder,kind,name):
+        args=self.args(folder,kind);args.output=self.root/name
+        args.confirmation='FLASH NANO20K TEST'
+        return args
+
+    def change_arcade_application(self):
+        fw=fixtures.firmware(b'New automatic update'*40)
+        (self.bundle/self.manifest['firmware']['file']).write_bytes(fw)
+        self.manifest['firmware'].update(bytes=len(fw),sha256=u.sha(fw))
+        self.save_manifest()
+
+    def test_automatic_update_preserves_programmer_and_recovery(self):
+        self.stages(self.args(self.bundle,'arcade'))
+        before=bytes(self.mcu);self.change_arcade_application()
+        args=self.auto_args(self.bundle,'arcade','automatic-update')
+        result=s.automatic(args,self.Controller,self.Primary,self.cli)
+        self.assertEqual((result['route'],result['phase']),('update','complete'))
+        self.assertEqual(self.mcu[:0x40000],before[:0x40000])
+        self.assertEqual(self.mcu[0xe8000:],before[0xe8000:])
+        self.assertEqual((args.output/'before-full-flash.bin').read_bytes(),before)
+        self.assertFalse((args.output/'installation').exists())
+
+    def test_automatic_blank_install_and_system_switch(self):
+        args=self.auto_args(self.bundle,'arcade','automatic-blank')
+        before=bytes(self.mcu)
+        result=s.automatic(args,self.Controller,self.Primary,self.cli)
+        self.assertEqual((result['route'],result['phase']),('install','primary_verified'))
+        self.assertEqual((args.output/'before-full-flash.bin').read_bytes(),before)
+        self.assertEqual(self.mcu[0x40000:],before[0x40000:])
+        args.request=args.output/'installation/system-install.json';args.confirmation='FPGA NANO20K 1:2'
+        s.fpga(args,self.cli);args.confirmation='FINISH ARCADE NANO20K TEST';s.finish(args,self.Controller)
+        before=bytes(self.mcu)
+        conversion=self.auto_args(RELEASE,'console','automatic-conversion')
+        result=s.automatic(conversion,self.Controller,self.Primary,self.cli)
+        self.assertEqual((result['route'],result['target']),('install','console'))
+        self.assertEqual(self.mcu[0x40000:],before[0x40000:])
+
+    def test_automatic_read_failure_never_starts_installation(self):
+        class BrokenRead(self.Controller):
+            def read(self,*args):raise OSError('USB read failed')
+        args=self.auto_args(self.bundle,'arcade','automatic-read-failure')
+        with patch.object(s,'prepare') as prepare:
+            with self.assertRaisesRegex(OSError,'USB read failed'):
+                s.automatic(args,BrokenRead,self.Primary,self.cli)
+            prepare.assert_not_called()
+
+    def test_automatic_write_failure_never_starts_installation(self):
+        self.stages(self.args(self.bundle,'arcade'));self.change_arcade_application()
+        class BrokenWrite(self.Controller):
+            def write(self,*args):raise OSError('USB write failed')
+        args=self.auto_args(self.bundle,'arcade','automatic-write-failure')
+        with patch.object(s,'prepare') as prepare:
+            with self.assertRaisesRegex(OSError,'USB write failed'):
+                s.automatic(args,BrokenWrite,self.Primary,self.cli)
+            prepare.assert_not_called()
+
+    def test_automatic_failed_readback_never_starts_installation(self):
+        self.stages(self.args(self.bundle,'arcade'));self.change_arcade_application()
+        class BadReadback(self.Controller):
+            reads=0
+            def read(self,start,end,path):
+                self.reads+=1
+                data=super().read(start,end,path)
+                if self.reads==33:return bytes([data[0]^1])+data[1:]
+                return data
+        args=self.auto_args(self.bundle,'arcade','automatic-readback-failure')
+        with patch.object(s,'prepare') as prepare:
+            with self.assertRaisesRegex(ValueError,'readback differs'):
+                s.automatic(args,BadReadback,self.Primary,self.cli)
+            prepare.assert_not_called()
+
+    def test_automatic_bad_package_or_confirmation_never_reads_device(self):
+        args=self.auto_args(self.bundle,'arcade','automatic-invalid')
+        with patch.object(s,'prepare') as prepare, patch.object(self.Controller,'read') as read:
+            args.confirmation='UPDATE TEST'
+            with self.assertRaisesRegex(ValueError,'confirmation'):
+                s.automatic(args,self.Controller,self.Primary,self.cli)
+            args.confirmation='FLASH NANO20K TEST'
+            (self.bundle/self.manifest['firmware']['file']).write_bytes(b'invalid')
+            with self.assertRaises(ValueError):s.automatic(args,self.Controller,self.Primary,self.cli)
+            read.assert_not_called();prepare.assert_not_called()
+
     def test_blank_to_arcade_and_back_to_console(self):
         a=self.args(self.bundle,'arcade');self.stages(a)
         self.assertEqual(self.mcu[0x100000:0x100008],b'NBCACHE1')
