@@ -51,7 +51,7 @@ image can be retried against its retained original backup; outside bytes must
 still match. The controller programmer remains available during the final
 application step.
 
-The first-install action intentionally replaces an unknown or different system;
+A full installation intentionally replaces an unknown or different system;
 it does not apply the update-only requirement for an already matching menu and
 cache. The app selects that sequence only when a quick update is incompatible.
 Games and SD files are unchanged.

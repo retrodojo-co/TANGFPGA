@@ -6,8 +6,14 @@ Board confirmation, complete backups, protected regions, FPGA identity checks
 and explicit reconnect steps remain. Transport and verification failures stop
 without falling back to a full installation.
 
-Software model/frontend checks and native build verification are recorded in
-the feature pull request. Physical board testing remains pending.
+The production frontend build, 14 frontend tests and 56 Python tests pass.
+Both native Mac and Windows builds and packaged-helper capability checks pass
+in [run 47579076853](https://github.com/retrodojo-co/TANGFPGA/actions/runs/47579076853).
+The actual Entertainment System OLED r1 and Arcade r32 packages also pass
+software models for blank-board setup, quick updates and switching in both
+directions. See [validation report](automatic-system-switch-validation.json).
+Physical board testing remains pending. These are candidates, not a published
+0.3.3 release.
 
 # TangFPGA Flasher 0.3.2 — release candidate
 

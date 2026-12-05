@@ -56,7 +56,7 @@ First-install mode targets Nano 20K / GW2A(R)-18 with Winbond 8 MiB FPGA flash.
 Backups and verified-layout receipts live in the app data folder. On macOS:
 `~/Library/Application Support/co.retrodojo.tangfpga.flasher/`; on Windows:
 `%APPDATA%\co.retrodojo.tangfpga.flasher\`. Existing NANOBLAST receipts are not
-imported, so an unrecognized installed layout may require separate recovery.
+imported; an unrecognized installed layout selects the full guided installation.
 Keep any existing NANOBLAST backups.
 
 ## Build
