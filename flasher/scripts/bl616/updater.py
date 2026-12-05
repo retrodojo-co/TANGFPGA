@@ -182,7 +182,7 @@ def main():
     parser.add_argument('--port')
     parser.add_argument('--identity')
     parser.add_argument('--confirmation')
-    parser.add_argument('--system-stage',choices=['inspect','prepare','fpga','finish'])
+    parser.add_argument('--system-stage',choices=['inspect','auto','prepare','fpga','finish'])
     parser.add_argument('--request',type=Path)
     parser.add_argument('--busdev')
     parser.add_argument('--serial')
@@ -201,6 +201,8 @@ def main():
         require((Path(bflb_mcu_tool.__file__).parent/'chips/bl616/eflash_loader/eflash_loader_cfg.conf').is_file(),'Missing loader resources')
         import usb_files, development_menu, current_bundle, arcade_bundle, release_files, system_install
         print('NanoBlast BL616 and USB ROM helpers ready')
+        print('SYSTEM_FLASH_POLICY automatic-update-or-install-v1')
+        print('ARCADE_POLICY '+json.dumps(dict(policy=arcade_bundle.UPDATE_POLICY, recovery_protocol=arcade_bundle.RECOVERY_PROTOCOL, history_required=False)))
     elif args.select_release:
         require(args.release and args.output and not args.port,'Release selection needs a cache and no device arguments')
         import release_files

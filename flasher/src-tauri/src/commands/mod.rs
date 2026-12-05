@@ -99,6 +99,7 @@ struct Event {
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 enum FlasherAction {
+    FlashSystem { port: String, identity: String, confirmation: String },
     PrepareSystem { port: String, identity: String, confirmation: String },
     ListInstallProgrammers,
     ProgramSystemFpga { device_id: String, serial: Option<String>, confirmation: String },
@@ -111,6 +112,7 @@ enum FlasherAction {
 impl From<FlasherAction> for Action {
     fn from(value: FlasherAction) -> Self {
         match value {
+            FlasherAction::FlashSystem { port, identity, confirmation } => Self::FlashSystem { port, identity, confirmation },
             FlasherAction::PrepareSystem { port, identity, confirmation } => Self::PrepareSystem { port, identity, confirmation },
             FlasherAction::ListInstallProgrammers => Self::ListInstallProgrammers,
             FlasherAction::ProgramSystemFpga { device_id, serial, confirmation } => Self::ProgramSystemFpga { device_id, serial, confirmation },
@@ -125,6 +127,7 @@ impl From<FlasherAction> for Action {
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 enum Action {
+    FlashSystem { port: String, identity: String, confirmation: String },
     PrepareSystem { port: String, identity: String, confirmation: String },
     ListInstallProgrammers,
     ProgramSystemFpga { device_id: String, serial: Option<String>, confirmation: String },
@@ -379,6 +382,28 @@ fn execute(state: &State, action: Action, app: &tauri::AppHandle) -> Result<Valu
         return simulate(state, action, app);
     }
     match action {
+        Action::FlashSystem { port, identity, confirmation } => {
+            if pending_view(state).is_some() { return Err(invalid("Finish the pending installation first")); }
+            if confirmation != format!("FLASH NANO20K {port}") {
+                return Err(invalid("Explicit Nano 20K system replacement confirmation required"));
+            }
+            let selected = state.session.lock().unwrap().selected_setup.clone().ok_or_else(|| invalid("Choose a system release first"))?;
+            let selected_path = selected["path"].as_str().ok_or_else(|| invalid("Selected release has no path"))?;
+            let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos();
+            let relative = format!("bl616-backups/auto-{stamp}");
+            let backup = state.data.join(&relative);
+            event(app, format!("System backup: {}", backup.display()), "info");
+            let value = installation_step(state, app, vec!["--system-stage".into(),"auto".into(),"--current-bundle".into(),selected_path.into(),"--output".into(),backup.to_string_lossy().into_owned(),"--port".into(),port,"--identity".into(),identity,"--confirmation".into(),confirmation,"--trusted-receipts".into(),state.data.join("verified-release-layouts.json").to_string_lossy().into_owned()])?;
+            if value["route"] == "install" && value["phase"] == "primary_verified" {
+                let request = format!("{relative}/installation/system-install.json");
+                let record: Value = read_json(&confined(&state.data, &request)?)?;
+                if record["phase"] != "primary_verified" { return Err(invalid("Installation preparation record is missing")); }
+                fs::write(state.data.join("pending-system.json"), serde_json::to_vec(&json!({"request":request}))?)?;
+            } else if value["route"] != "update" || value["phase"] != "complete" {
+                return Err(invalid("System flash verification missing"));
+            }
+            Ok(value)
+        }
         Action::PrepareSystem { port, identity, confirmation } => {
             if pending_view(state).is_some() { return Err(invalid("Finish the pending installation before preparing another")); }
             let selected = state.session.lock().unwrap().selected_setup.clone().ok_or_else(|| invalid("Choose a system release first"))?;
@@ -833,7 +858,7 @@ fn execute(state: &State, action: Action, app: &tauri::AppHandle) -> Result<Valu
 }
 fn simulate(state: &State, action: Action, app: &tauri::AppHandle) -> Result<Value> {
     match action {
-        Action::PrepareSystem { .. } | Action::ProgramSystemFpga { .. } | Action::FinishSystem { .. } | Action::ListInstallProgrammers =>
+        Action::FlashSystem { .. } | Action::PrepareSystem { .. } | Action::ProgramSystemFpga { .. } | Action::FinishSystem { .. } | Action::ListInstallProgrammers =>
             Err(invalid("Use the isolated browser preview for first-install simulation")),
 
         Action::SelectSetupRelease { path } => {

@@ -53,8 +53,6 @@ class Arcade(unittest.TestCase):
         marker=bytearray(32);marker[:8]=b'S16SAVE1';struct.pack_into('<II',marker,8,28,crc)
         struct.pack_into('<I',marker,28,zlib.crc32(marker[:28]))
         self.before[0x100040:0x100060] = marker
-        self.known = patch.object(a,'KNOWN_APPLICATIONS',{u.sha(self.old)})
-        self.known.start();self.addCleanup(self.known.stop)
 
     def save_manifest(self):
         (self.bundle/'release.json').write_text(json.dumps(self.manifest))
@@ -69,10 +67,11 @@ class Arcade(unittest.TestCase):
         self.assertEqual(plan(after,changes),after)
         with self.assertRaisesRegex(ValueError,'request'):plan(bytes(self.before),changes+[(0,b'x')])
 
-    def test_unknown_application_blank_board_and_invalid_caches_refused(self):
+    def test_invalid_application_blank_board_and_invalid_caches_refused(self):
         changes, plan = a.load(self.bundle)
         captures=[bytes(u.SIZE)]
-        bad=bytearray(self.before);bad[a.START:a.START+len(self.old)]=firmware(b'unknown application'.ljust(len(self.old)-4096,b'!'));captures.append(bytes(bad))
+        bad=bytearray(self.before);bad[a.START+4096]^=1;captures.append(bytes(bad))
+        captures.append(bytes(self.before)[:-1])
         for offset in (0x100000,0x101111,0x100040):
             bad=bytearray(self.before);bad[offset]^=1;captures.append(bytes(bad))
         bad=bytearray(self.before);struct.pack_into('<I',bad,0x100048,27)
@@ -94,9 +93,9 @@ class Arcade(unittest.TestCase):
             with self.assertRaises(ValueError):a.load(self.bundle)
             p.write_bytes(original)
 
-    def test_receipts_allow_later_updates_without_trusting_console_history(self):
-        receipt=self.root/'verified-release-layouts.json'
-        receipt.write_text(json.dumps([{'menu_sha256':'0'*64,'bank_sha256':'1'*64}]))
+    def test_cross_computer_updates_ignore_missing_or_corrupt_history(self):
+        receipt=self.root/'computer-a'/'verified-release-layouts.json'
+        receipt.parent.mkdir();receipt.write_text(json.dumps([{'menu_sha256':'0'*64,'bank_sha256':'1'*64}]))
         changes,plan=a.load(self.bundle)
         installed=plan(bytes(self.before),changes)
         a.remember(receipt,changes)
@@ -104,10 +103,35 @@ class Arcade(unittest.TestCase):
         target=firmware(b'future Arcade application'*16)
         (self.bundle/'Firmware/app.bin').write_bytes(target)
         self.manifest['firmware'].update(bytes=len(target),sha256=u.sha(target));self.save_manifest()
-        changes,next_plan=a.load(self.bundle,trusted_receipts=receipt)
-        self.assertEqual(next_plan(installed,changes)[a.START:a.START+len(target)],target)
-        with self.assertRaises(ValueError):a.load(self.bundle)[1](installed,changes)
+        other=self.root/'computer-b'/'verified-release-layouts.json'
+        other.parent.mkdir()
+        for history in (None,other):
+            changes,next_plan=a.load(self.bundle,trusted_receipts=history)
+            self.assertEqual(next_plan(installed,changes)[a.START:a.START+len(target)],target)
+        a.receipt_path(other).write_text('corrupt old history')
+        with patch.object(a,'receipts',side_effect=AssertionError('history must not be read')):
+            changes,next_plan=a.load(self.bundle,trusted_receipts=other)
+            self.assertEqual(next_plan(installed,changes)[a.START:a.START+len(target)],target)
         self.assertIsInstance(json.loads(receipt.read_text())[0],dict)
+
+    def test_valid_unlisted_application_uses_device_compatibility(self):
+        before=bytearray(self.before)
+        old=firmware(b'valid unlisted custom Arcade build')
+        before[a.START:a.END]=old+b'\xff'*(a.END-a.START-len(old))
+        changes,plan=a.load(self.bundle)
+        after=plan(bytes(before),changes)
+        self.assertEqual(after[a.START:a.START+len(self.fw)],self.fw)
+        self.assertEqual(after[:a.START],before[:a.START])
+        self.assertEqual(after[a.END:],before[a.END:])
+
+    def test_unknown_recovery_image_with_valid_crc_is_refused(self):
+        bad=bytearray(self.before);bad[0x101000]^=1
+        crc=zlib.crc32(bad[0x101000:0x101000+len(self.core)])
+        struct.pack_into('<I',bad,0x10000c,crc)
+        struct.pack_into('<I',bad,0x10004c,crc)
+        struct.pack_into('<I',bad,0x10005c,zlib.crc32(bad[0x100040:0x10005c]))
+        changes,plan=a.load(self.bundle)
+        with self.assertRaisesRegex(ValueError,'recovery image'):plan(bytes(bad),changes)
 
     def test_zip_selects_only_application_and_recovery_reference_images(self):
         archive=self.root/'private.zip'
