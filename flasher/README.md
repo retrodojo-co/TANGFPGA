@@ -1,4 +1,4 @@
-# TangFPGA Flasher 0.3.0
+# TangFPGA Flasher 0.3.3
 
 A TangFPGA-branded desktop fork of NANOBLAST Flasher 0.2.0, with a dedicated
 app identity (`co.retrodojo.tangfpga.flasher`), black/red interface with the supplied TangFPGA logo and native icons.
@@ -13,10 +13,10 @@ The app detects two release formats automatically:
 | Console `manifest.json` / NBCRXZ01 | Existing menu and four matching console cores, with the inherited layout validation |
 | Arcade `release.json` / TANGFPGA_ARCADE_V1 | BL616 application only, preserving the primary programmer, FPGA recovery cache and every byte outside `0x40000–0xE8000` |
 
-**Update existing system** retains the conservative update-only checks.
-**First install / switch system** supports a factory/empty user-flash Nano 20K,
-console → Arcade and Arcade → console. It deliberately replaces the selected
-system after confirmation and backs up both flash chips. See the
+**Flash selected system** automatically chooses a compatible quick update or
+full installation for a new board, a different system, or an incompatible
+existing layout. Confirm the Nano 20K once before starting; no Operation mode
+selection is needed. Full installation backs up both flash chips. See the
 [first-installation guide](docs/first-installation.md).
 
 The guided setup has three steps: prepare the BL616 programmer in UPDATE mode,
@@ -29,8 +29,9 @@ Choose a complete release ZIP, extracted folder, or its exact JSON manifest.
 Every required firmware/video file is checked by size and SHA-256, and the BL616
 firmware header and payload are validated. A full 4 MiB backup is retained
 before any write; the complete flash is read back and compared with the plan.
-Unknown applications, invalid cache data and incompatible markers stop before
-writing. Separate verified-application receipts permit later Arcade updates.
+An incompatible existing layout selects full installation before any update
+write. Release validation, USB/read/write errors and readback mismatches stop
+the operation. Arcade update compatibility is checked on the device.
 
 ZIP selection copies only manifest-declared firmware and video/reference images
 into the app's private cache. Game files, source archives and release-supplied
@@ -46,8 +47,8 @@ First-install mode targets Nano 20K / GW2A(R)-18 with Winbond 8 MiB FPGA flash.
 2. For Arcade, power off, remove the SD card and disconnect HDMI first.
    Connect the supported console in BL616 UPDATE mode as described by its
    hardware instructions. Select the correct port if several are present.
-3. Choose the release. Check whether the app shows a console or Arcade update,
-   then click **Flash firmware & cores** or **Flash Arcade application**.
+3. Choose the release, confirm the Nano 20K and click **Flash selected system**.
+   Follow the USB reconnect steps if the flasher selects full installation.
 4. Keep power connected throughout backup, writing and verification.
 5. After success, disconnect every USB/power cable for five seconds. For Arcade,
    insert the prepared SD card and reconnect video, then power on without UPDATE.
@@ -55,7 +56,7 @@ First-install mode targets Nano 20K / GW2A(R)-18 with Winbond 8 MiB FPGA flash.
 Backups and verified-layout receipts live in the app data folder. On macOS:
 `~/Library/Application Support/co.retrodojo.tangfpga.flasher/`; on Windows:
 `%APPDATA%\co.retrodojo.tangfpga.flasher\`. Existing NANOBLAST receipts are not
-imported, so an unrecognized installed layout may require separate recovery.
+imported; an unrecognized installed layout selects the full guided installation.
 Keep any existing NANOBLAST backups.
 
 ## Build
@@ -127,3 +128,38 @@ corresponding-source archive and dependency notices in `resources/programmer/`.
 The Mac 0.3.0 release requires Apple Silicon and macOS 15 or newer, matching
 the bundled native programmer and USB libraries. The programmer executable is
 checked before the first setup write.
+
+
+## 0.3.2 — device-based Arcade compatibility
+
+Arcade updates recognise the installation using its valid firmware and verified
+on-device recovery layout/protocol. No application hash whitelist or local
+update history is required, including when alternating Mac and Windows.
+Existing history may still be recorded for diagnostics. Console update rules
+are unchanged. Full backup, firmware integrity, compatible recovery-image hash,
+protocol 28 marker and application-only writes remain mandatory. Blank boards,
+corrupt firmware and incompatible recovery layouts are refused.
+
+The version is 0.3.2 in the UI, app metadata and installer names. Both native
+builds verify the compatibility policy in the actual packaged helper. The
+0.3.1 Windows no-console-window fix is retained. Physical flashing still needs
+manual board testing. Firmware bundles must include the compatible recovery
+reference images for the installations they support.
+
+## 0.3.3 — automatic system flashing
+
+Choose a complete console or Arcade release, connect a Tang Nano 20K in UPDATE
+mode with the SD card and HDMI disconnected, confirm the board and click
+**Flash selected system**. There is no first-install/update operation selector.
+
+The flasher reads and saves a complete controller backup and runs the existing
+update validator. A compatible board receives the shorter verified update. If
+the existing layout cannot use that update, the flasher prepares the full
+installation and guides the remaining USB reconnect/FPGA/controller steps.
+A console/Arcade change follows that same guided process.
+
+Only a baseline-layout rejection before any write selects full installation.
+Invalid release files, disconnected devices, incomplete reads, write failures
+and readback mismatches stop the operation. They never trigger a more invasive
+retry. All existing Nano 20K confirmations, FPGA identity checks, backups and
+protected-region checks remain in place. SD preparation is still separate.
