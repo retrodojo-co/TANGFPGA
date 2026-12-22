@@ -8,15 +8,17 @@ history.
 
 ## TANGFPGA Arcade System
 
-**TANGFPGA Arcade System r32** targets the **Sipeed Tang Nano 20K + BL616**.
-The firmware and SD package now share revision r32. The exact included CPS1
-VGA image was confirmed to resolve flashing during ROM loading and gameplay
-on the tested setup. Core-check progress is visible during the initial read.
+**[Arcade System RV2](https://github.com/retrodojo-co/TANGFPGA/releases/tag/arcade-rv2)**
+introduces paired runtime video on **Tang Nano 20K + BL616**: HDMI 480p/720p
+in one image per core, and direct RGB/VGA in a second image. It includes the
+RV2 startup fix and the corrected CPS1 HDMI image, with its 480p picture
+confirmed on the reported capture setup. Native outputs, System16 runtime
+images and runtime switching still need physical validation.
 
 See the **[Arcade System installation and INI guide](docs/arcade-system/README.md)**
-for firmware/SD installation, 480p/720p/15 kHz/VGA settings, source and validation
-scope. This is a prerelease; the VGA result does not validate every output,
-system or game. The flasher and ROMs are not included in the firmware package.
+for configuration, MRA/ZIP folders, 4:3 capture and tested scope. The flasher and
+ROMs are supplied separately. [r32](https://github.com/retrodojo-co/TANGFPGA/releases/tag/arcade-r32)
+remains available as the previous fixed-video rollback package.
 
 ## Hardware and downloads
 
@@ -24,10 +26,10 @@ system or game. The flasher and ROMs are not included in the firmware package.
 | --- | --- | --- | --- |
 | **TANGFPGA 9K** | Sipeed Tang Nano 9K | Planned | [Releases](https://github.com/retrodojo-co/TANGFPGA/releases?q=9k-v) · look for `9k-v…` |
 | **TANGFPGA Entertainment System** | Sipeed Tang Nano 20K | Planned | [Releases](https://github.com/retrodojo-co/TANGFPGA/releases?q=20k-v) · look for `20k-v…` |
-| **TANGFPGA Arcade System** | Sipeed Tang Nano 20K with BL616 | r32 prerelease; CPS1 VGA flashing fix confirmed | [Download r32](https://github.com/retrodojo-co/TANGFPGA/releases/tag/arcade-r32) |
+| **TANGFPGA Arcade System** | Sipeed Tang Nano 20K with BL616 | RV2 runtime-video prerelease; CPS1 HDMI 480p picture confirmed | [Download RV2](https://github.com/retrodojo-co/TANGFPGA/releases/tag/arcade-rv2) |
 | **TANGFPGA 60K** | Sipeed Tang Console with Mega 60K SOM | Planned | [Releases](https://github.com/retrodojo-co/TANGFPGA/releases?q=60k-v) · look for `60k-v…` |
 
-Arcade System r32 is available as a public prerelease. Other platform
+Arcade System RV2 is available as a public prerelease. Other platform
 firmware downloads will appear after their first approved releases.
 Use the [hardware guide](docs/hardware/README.md) to identify your board and
 module before selecting a package.
@@ -50,9 +52,10 @@ specified per release.
 
 See the [release index](docs/releases/README.md) or browse
 [all GitHub Releases](https://github.com/retrodojo-co/TANGFPGA/releases).
-[Arcade System r32](https://github.com/retrodojo-co/TANGFPGA/releases/tag/arcade-r32)
-aligns firmware/SD revisions and includes the confirmed CPS1 VGA clock-forwarding
-fix. [r27](https://github.com/retrodojo-co/TANGFPGA/releases/tag/arcade-r27) remains
+[Arcade System RV2](https://github.com/retrodojo-co/TANGFPGA/releases/tag/arcade-rv2)
+adds runtime-video pairs, the startup fix and corrected CPS1 HDMI output.
+[r32](https://github.com/retrodojo-co/TANGFPGA/releases/tag/arcade-r32) preserves
+the earlier fixed-video package and its confirmed CPS1 VGA clock-forwarding fix. [r27](https://github.com/retrodojo-co/TANGFPGA/releases/tag/arcade-r27) remains
 available as the earlier public prerelease. See release notes for tested scope.
 
 ## Known limitations

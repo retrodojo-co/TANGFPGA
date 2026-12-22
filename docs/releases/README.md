@@ -1,5 +1,14 @@
 # Release history
 
+## Arcade System RV2
+
+[Download RV2](https://github.com/retrodojo-co/TANGFPGA/releases/tag/arcade-rv2)
+for Tang Nano 20K + BL616. Includes paired runtime HDMI/direct video, the BL616
+startup fix and corrected CPS1 HDMI image. The 480p picture was user-confirmed;
+other runtime modes and switching remain under hardware validation.
+See the [RV2 release notes](arcade-rv2.md) for INI settings, MRA/ZIP locations,
+4:3 capture, source, checksums and rollback. No flasher or ROMs are bundled.
+
 ## Arcade System r32
 
 [Download r32](https://github.com/retrodojo-co/TANGFPGA/releases/tag/arcade-r32)
@@ -21,7 +30,7 @@ image has known sync/clock-forwarding issues addressed in the r32 VGA image.
 | Product | Release tags |
 | --- | --- |
 | TANGFPGA 9K | [`9k-vX.Y.Z`](https://github.com/retrodojo-co/TANGFPGA/releases?q=9k-v) |
-| TANGFPGA Arcade System | [`arcade-r32`](https://github.com/retrodojo-co/TANGFPGA/releases/tag/arcade-r32) · [earlier r27](https://github.com/retrodojo-co/TANGFPGA/releases/tag/arcade-r27) |
+| TANGFPGA Arcade System | [`arcade-rv2`](https://github.com/retrodojo-co/TANGFPGA/releases/tag/arcade-rv2) · [`arcade-r32`](https://github.com/retrodojo-co/TANGFPGA/releases/tag/arcade-r32) · [earlier r27](https://github.com/retrodojo-co/TANGFPGA/releases/tag/arcade-r27) |
 | TANGFPGA 60K | [`60k-vX.Y.Z`](https://github.com/retrodojo-co/TANGFPGA/releases?q=60k-v) |
 
 Each release identifies its board, tested scope, known issues, installation and
