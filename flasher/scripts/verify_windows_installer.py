@@ -3,6 +3,10 @@ import hashlib
 import json
 from pathlib import Path
 import struct
+import shutil
+import subprocess
+import tempfile
+from verify_packaged_helper import verify
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -34,6 +38,16 @@ def main():
     # The NSIS launcher can be x86 even when its app payload is x64.
     assert installers[0].read_bytes()[:2] == b'MZ', 'Invalid NSIS launcher'
     installer = installers[0]
+    # Inspect the installer we will distribute, rather than only its staging tree.
+    sevenzip = shutil.which('7z') or str(Path('C:/Program Files/7-Zip/7z.exe'))
+    with tempfile.TemporaryDirectory(prefix='flasher-installer-') as folder:
+        subprocess.run([sevenzip, 'x', '-y', '-o'+folder, str(installer)], check=True, capture_output=True)
+        helpers = list(Path(folder).rglob('nanoblast-bl616.exe'))
+        assert len(helpers) == 1, 'Expected one BL616 helper in the installer'
+        validation = verify(helpers[0], resources/'helper-validation.json')
+        report = ROOT/'artifacts/packaged-helper-validation.json'
+        report.parent.mkdir(parents=True, exist_ok=True)
+        report.write_text(json.dumps(validation, indent=2)+'\n')
     checksum = hashlib.sha256(installer.read_bytes()).hexdigest()
     installer.with_suffix('.exe.sha256').write_text(f'{checksum}  {installer.name}\n')
     (installer.parent / 'validation.json').write_text(json.dumps({
@@ -41,6 +55,7 @@ def main():
         'sha256': checksum,
         'app_and_helper_windows_x64': True,
         'helper_hash_verified': True,
+        'installer_payload_verified': True,
         'fpga_programmer_x64_and_hash_verified': True,
         'signed': False,
         'hardware_tested': False,

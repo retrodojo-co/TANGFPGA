@@ -41,9 +41,14 @@ class Install(unittest.TestCase):
     def cli(self,exe,args):
         self.commands.append(args)
         if args==['-V']:return 'openFPGALoader test'
-        assert '--busdev-num' in args and args[args.index('--busdev-num')+1]=='1:2' and '--external-flash' in args
+        assert '--busdev-num' in args and args[args.index('--busdev-num')+1]=='1:2'
         assert '--bulk-erase' not in args and '--unprotect-flash' not in args
-        if '--detect' in args:return 'Gowin GW2A(R)-18(C)\nJEDEC ID: 0xef4017'
+        if '--detect' in args:
+            if '-f' in args or '--external-flash' in args:
+                # Real v1.2.0 output: flash-only detect has no FPGA model.
+                return 'write to flash\nDetect flash:\nErase SRAM DONE\nJEDEC ID: 0xef4017\nDetected: Winbond W25Q64 128 sectors size: 64Mb\nDone'
+            return 'index 0:\n\tidcode 0x81b\n\tmanufacturer Gowin\n\tfamily GW2A\n\tmodel  GW2A(R)-18(C)\n\tirlength 8'
+        assert '--external-flash' in args
         if '--dump-flash' in args:Path(args[-1]).write_bytes(self.fpga)
         else:
             assert '--verify' in args and '-f' in args
@@ -65,6 +70,88 @@ class Install(unittest.TestCase):
         self.assertEqual(self.mcu[0x1df000:0x201000],original_mcu[0x1df000:0x201000])
         self.assertEqual(self.mcu[0x3ff000:],original_mcu[0x3ff000:])
         return finished
+
+    def auto_args(self,folder,kind,name):
+        args=self.args(folder,kind);args.output=self.root/name
+        args.confirmation='FLASH NANO20K TEST'
+        return args
+
+    def change_arcade_application(self):
+        fw=fixtures.firmware(b'New automatic update'*40)
+        (self.bundle/self.manifest['firmware']['file']).write_bytes(fw)
+        self.manifest['firmware'].update(bytes=len(fw),sha256=u.sha(fw))
+        self.save_manifest()
+
+    def test_automatic_update_preserves_programmer_and_recovery(self):
+        self.stages(self.args(self.bundle,'arcade'))
+        before=bytes(self.mcu);self.change_arcade_application()
+        args=self.auto_args(self.bundle,'arcade','automatic-update')
+        result=s.automatic(args,self.Controller,self.Primary,self.cli)
+        self.assertEqual((result['route'],result['phase']),('update','complete'))
+        self.assertEqual(self.mcu[:0x40000],before[:0x40000])
+        self.assertEqual(self.mcu[0xe8000:],before[0xe8000:])
+        self.assertEqual((args.output/'before-full-flash.bin').read_bytes(),before)
+        self.assertFalse((args.output/'installation').exists())
+
+    def test_automatic_blank_install_and_system_switch(self):
+        args=self.auto_args(self.bundle,'arcade','automatic-blank')
+        before=bytes(self.mcu)
+        result=s.automatic(args,self.Controller,self.Primary,self.cli)
+        self.assertEqual((result['route'],result['phase']),('install','primary_verified'))
+        self.assertEqual((args.output/'before-full-flash.bin').read_bytes(),before)
+        self.assertEqual(self.mcu[0x40000:],before[0x40000:])
+        args.request=args.output/'installation/system-install.json';args.confirmation='FPGA NANO20K 1:2'
+        s.fpga(args,self.cli);args.confirmation='FINISH ARCADE NANO20K TEST';s.finish(args,self.Controller)
+        before=bytes(self.mcu)
+        conversion=self.auto_args(RELEASE,'console','automatic-conversion')
+        result=s.automatic(conversion,self.Controller,self.Primary,self.cli)
+        self.assertEqual((result['route'],result['target']),('install','console'))
+        self.assertEqual(self.mcu[0x40000:],before[0x40000:])
+
+    def test_automatic_read_failure_never_starts_installation(self):
+        class BrokenRead(self.Controller):
+            def read(self,*args):raise OSError('USB read failed')
+        args=self.auto_args(self.bundle,'arcade','automatic-read-failure')
+        with patch.object(s,'prepare') as prepare:
+            with self.assertRaisesRegex(OSError,'USB read failed'):
+                s.automatic(args,BrokenRead,self.Primary,self.cli)
+            prepare.assert_not_called()
+
+    def test_automatic_write_failure_never_starts_installation(self):
+        self.stages(self.args(self.bundle,'arcade'));self.change_arcade_application()
+        class BrokenWrite(self.Controller):
+            def write(self,*args):raise OSError('USB write failed')
+        args=self.auto_args(self.bundle,'arcade','automatic-write-failure')
+        with patch.object(s,'prepare') as prepare:
+            with self.assertRaisesRegex(OSError,'USB write failed'):
+                s.automatic(args,BrokenWrite,self.Primary,self.cli)
+            prepare.assert_not_called()
+
+    def test_automatic_failed_readback_never_starts_installation(self):
+        self.stages(self.args(self.bundle,'arcade'));self.change_arcade_application()
+        class BadReadback(self.Controller):
+            reads=0
+            def read(self,start,end,path):
+                self.reads+=1
+                data=super().read(start,end,path)
+                if self.reads==33:return bytes([data[0]^1])+data[1:]
+                return data
+        args=self.auto_args(self.bundle,'arcade','automatic-readback-failure')
+        with patch.object(s,'prepare') as prepare:
+            with self.assertRaisesRegex(ValueError,'readback differs'):
+                s.automatic(args,BadReadback,self.Primary,self.cli)
+            prepare.assert_not_called()
+
+    def test_automatic_bad_package_or_confirmation_never_reads_device(self):
+        args=self.auto_args(self.bundle,'arcade','automatic-invalid')
+        with patch.object(s,'prepare') as prepare, patch.object(self.Controller,'read') as read:
+            args.confirmation='UPDATE TEST'
+            with self.assertRaisesRegex(ValueError,'confirmation'):
+                s.automatic(args,self.Controller,self.Primary,self.cli)
+            args.confirmation='FLASH NANO20K TEST'
+            (self.bundle/self.manifest['firmware']['file']).write_bytes(b'invalid')
+            with self.assertRaises(ValueError):s.automatic(args,self.Controller,self.Primary,self.cli)
+            read.assert_not_called();prepare.assert_not_called()
 
     def test_blank_to_arcade_and_back_to_console(self):
         a=self.args(self.bundle,'arcade');self.stages(a)
@@ -99,10 +186,47 @@ class Install(unittest.TestCase):
         with self.assertRaises(ValueError):s.prepare(a,self.Primary,self.cli)
         self.assertEqual(self.mcu,before);self.assertFalse(a.output.exists())
 
-    def test_wrong_fpga_and_incomplete_backup_prevent_programming(self):
+    def test_wrong_fpga_prevents_programming(self):
         a=self.args(self.bundle,'arcade');s.prepare(a,self.Primary,self.cli);a.request=a.output/'system-install.json';a.confirmation='FPGA NANO20K 1:2'
         with self.assertRaises(ValueError):s.fpga(a,lambda exe,args:'GW5A-60\nJEDEC ID: 0xef4017')
         self.assertEqual(self.fpga,b'\x5a'*s.FPGA_SIZE)
+
+    def test_fpga_and_flash_are_identified_separately(self):
+        a=self.args(self.bundle,'arcade');s.prepare(a,self.Primary,self.cli)
+        a.request=a.output/'system-install.json';a.confirmation='FPGA NANO20K 1:2'
+        self.commands.clear();self.assertEqual(s.fpga(a,self.cli)['phase'],'fpga_verified')
+        detects=[command for command in self.commands if '--detect' in command]
+        self.assertEqual(len(detects),2)
+        self.assertNotIn('-f',detects[0]);self.assertIn('-f',detects[1])
+        self.assertNotIn('--external-flash',detects[0]);self.assertIn('--external-flash',detects[1])
+        self.assertTrue(all('--busdev-num' in command and '--ftdi-serial' in command for command in detects))
+
+    def test_wrong_flash_stops_before_backup_or_write(self):
+        a=self.args(self.bundle,'arcade');s.prepare(a,self.Primary,self.cli)
+        a.request=a.output/'system-install.json';a.confirmation='FPGA NANO20K 1:2'
+        seen=[]
+        def mismatch(exe,args):
+            seen.append(args)
+            if '--detect' in args and ('-f' in args or '--external-flash' in args):return 'JEDEC ID: 0xef4016\nDetected: Winbond 32Mb'
+            return self.cli(exe,args)
+        with self.assertRaisesRegex(ValueError,'Expected Winbond 8 MiB'):s.fpga(a,mismatch)
+        self.assertEqual(len(seen),2);self.assertTrue(all('--detect' in command for command in seen))
+        self.assertEqual(json.loads(a.request.read_text())['phase'],'primary_verified')
+        self.assertEqual(self.fpga,b'\x5a'*s.FPGA_SIZE)
+
+    def test_flash_identification_alone_does_not_authorize_programming(self):
+        a=self.args(self.bundle,'arcade');s.prepare(a,self.Primary,self.cli)
+        a.request=a.output/'system-install.json';a.confirmation='FPGA NANO20K 1:2'
+        seen=[]
+        def flash_only(exe,args):
+            seen.append(args);return 'JEDEC ID: 0xef4017\nDetected: Winbond W25Q64'
+        with self.assertRaisesRegex(ValueError,'Expected Nano 20K'):s.fpga(a,flash_only)
+        self.assertEqual(len(seen),1);self.assertNotIn('-f',seen[0])
+        self.assertEqual(self.fpga,b'\x5a'*s.FPGA_SIZE)
+
+    def test_incomplete_backup_prevents_programming(self):
+        a=self.args(self.bundle,'arcade');s.prepare(a,self.Primary,self.cli)
+        a.request=a.output/'system-install.json';a.confirmation='FPGA NANO20K 1:2'
         def short(exe,args):
             if '--detect' in args:return self.cli(exe,args)
             Path(args[-1]).write_bytes(b'short');return ''
@@ -131,5 +255,89 @@ class Install(unittest.TestCase):
         self.assertEqual(json.loads(a.request.read_text())['phase'],'fpga_pending')
         s.fpga(a,self.cli)
         self.assertEqual(json.loads(a.request.read_text())['phase'],'fpga_verified')
+
+    def test_boot_trace_between_usb_steps_is_preserved(self):
+        trace=bytearray(b'\xff'*4096);trace[:8]=b'NBTRACE1'
+        self.mcu[0x3ff000:]=trace
+        a=self.args(self.bundle,'arcade');s.prepare(a,self.Primary,self.cli)
+        a.request=a.output/'system-install.json';a.confirmation='FPGA NANO20K 1:2'
+        s.fpga(a,self.cli)
+        # The old Arcade app can boot while changing USB connections.
+        values=[int.from_bytes(b'NBST','little'),16,0,125,0]
+        check=0xffffffff
+        for value in values:check^=value
+        self.mcu[0x3ff100:0x3ff118]=struct.pack('<6I',*values,check)
+        live_trace=bytes(self.mcu[0x3ff000:])
+        a.confirmation='FINISH ARCADE NANO20K TEST'
+        result=s.finish(a,self.Controller)
+        self.assertEqual(result['phase'],'complete')
+        self.assertEqual(self.mcu[0x3ff000:],live_trace)
+        backup=a.output/result['final_backup']
+        self.assertEqual((backup/'before-full-flash.bin').read_bytes()[0x3ff000:],live_trace)
+        self.assertEqual((backup/'after-full-flash.bin').read_bytes()[0x3ff000:],live_trace)
+
+    def test_interrupted_application_write_resumes_final_stage(self):
+        a=self.args(RELEASE,'console');s.prepare(a,self.Primary,self.cli)
+        a.request=a.output/'system-install.json';a.confirmation='FPGA NANO20K 1:2'
+        s.fpga(a,self.cli);a.confirmation='FINISH CONSOLE NANO20K TEST'
+        protected=bytes(self.mcu[:0x40000]);owner=self
+        class Interrupted(self.Controller):
+            def write(self,start,data,path):
+                if start==0x44000:
+                    # Reproduce the observed 10 KiB partial write and failure.
+                    owner.mcu[start:start+10240]=data[:10240]
+                    raise RuntimeError('USB write timeout')
+                super().write(start,data,path)
+        with self.assertRaisesRegex(RuntimeError,'USB write timeout'):
+            s.finish(a,Interrupted)
+        self.assertEqual(json.loads(a.request.read_text())['phase'],'fpga_verified')
+        self.assertEqual(self.mcu[:0x40000],protected)
+        self.assertTrue(list(a.output.glob('controller-final-*/before-full-flash.bin')))
+        result=s.finish(a,self.Controller)
+        self.assertEqual(result['phase'],'complete')
+        self.assertEqual(self.mcu[:0x40000],protected)
+        self.assertEqual((a.output/'boot-image.bin').read_bytes(),bytes(self.fpga[:s.BOOT_BYTES]))
+        final=a.output/result['final_backup']
+        self.assertEqual(json.loads((final/'result.json').read_text())['status'],'FULL_FLASH_READBACK_PASS')
+
+class TraceIdentity(unittest.TestCase):
+    def setUp(self):
+        self.before=bytearray(b'\xff'*4096);self.before[:8]=b'NBTRACE1'
+        self.after=bytearray(self.before)
+        values=[int.from_bytes(b'NBST','little'),16,0,125,9]
+        check=0xffffffff
+        for value in values:check^=value
+        self.after[0x1d8:0x1f0]=struct.pack('<6I',*values,check)
+
+    def test_valid_boot_append_and_unchanged_foreign_trace(self):
+        self.assertTrue(s.trace_boot_append_only(self.before,self.after))
+        self.assertTrue(s.trace_boot_append_only(b'C'*4096,b'C'*4096))
+
+    def test_arbitrary_changes_are_rejected(self):
+        for offset in [0,8,0xff,0x1dc,0x1e0,0x1e8,0x1ec,0x400,4095]:
+            changed=bytearray(self.after);changed[offset]^=1
+            self.assertFalse(s.trace_boot_append_only(self.before,changed),hex(offset))
+        self.assertFalse(s.trace_boot_append_only(self.after,self.before))
+        self.assertFalse(s.trace_boot_append_only(b'C'*4096,self.after))
+
+    def test_replacing_existing_record_is_rejected(self):
+        before=bytearray(self.after);before[0x1e4]^=1
+        self.assertFalse(s.trace_boot_append_only(before,self.after))
+
+class BackgroundProgrammer(unittest.TestCase):
+    def test_windows_launch_hides_console_and_retains_diagnostics(self):
+        result=SimpleNamespace(returncode=0,stdout='programmer output',stderr='programmer diagnostics')
+        with patch.object(s.sys,'platform','win32'), patch.object(s.subprocess,'CREATE_NO_WINDOW',0x08000000,create=True), patch.object(s.subprocess,'run',return_value=result) as run:
+            output=s.command(Path('programmer.exe'),['-V'])
+        self.assertEqual(run.call_args.kwargs['creationflags'],0x08000000)
+        self.assertTrue(run.call_args.kwargs['capture_output'])
+        self.assertIn(result.stdout,output)
+        self.assertIn(result.stderr,output)
+
+    def test_failed_programmer_remains_an_error(self):
+        result=SimpleNamespace(returncode=7,stdout='',stderr='device unavailable')
+        with patch.object(s.subprocess,'run',return_value=result):
+            with self.assertRaisesRegex(ValueError,'FPGA programmer failed'):
+                s.command(Path('programmer'),['-V'])
 
 if __name__=='__main__':unittest.main()

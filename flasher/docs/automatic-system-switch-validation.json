@@ -1,0 +1,39 @@
+{
+  "status": "PASS",
+  "physical_hardware_tested": false,
+  "real_release_files": true,
+  "steps": [
+    {
+      "scenario": "blank to Arcade",
+      "route": "install",
+      "status": "passed",
+      "version": "r32"
+    },
+    {
+      "scenario": "Arcade update",
+      "route": "update",
+      "status": "passed",
+      "version": "r32"
+    },
+    {
+      "scenario": "Arcade to Entertainment System",
+      "route": "install",
+      "status": "passed",
+      "version": "20k-es-oled-r1"
+    },
+    {
+      "scenario": "Entertainment System update",
+      "route": "update",
+      "status": "passed",
+      "version": "20k-es-oled-r1"
+    },
+    {
+      "scenario": "Entertainment System to Arcade",
+      "route": "install",
+      "status": "passed",
+      "version": "r32"
+    }
+  ],
+  "application_ci_commit": "2b6f2d83adcd51eda7b2bf7651ca368f97bf8324",
+  "native_build_url": "https://github.com/retrodojo-co/TANGFPGA/actions/runs/47579076853"
+}

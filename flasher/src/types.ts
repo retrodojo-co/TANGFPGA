@@ -109,6 +109,7 @@ export interface MenuPort {
   description: string;
 }
 export type Action =
+  | { type: "flash_system"; port: string; identity: string; confirmation: string }
   | { type: "prepare_system"; port: string; identity: string; confirmation: string }
   | { type: "list_install_programmers" }
   | { type: "program_system_fpga"; device_id: string; serial: string | null; confirmation: string }

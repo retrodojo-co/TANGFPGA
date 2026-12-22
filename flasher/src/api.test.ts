@@ -5,6 +5,32 @@ const update: Action = { type: "install_setup", port: "sim:bl616", identity: "SI
 const choose = (sim: Simulator) => sim.perform({ type: "select_setup_release", path: "SIMULATION-RELEASE" });
 afterEach(() => vi.useRealTimers());
 describe("firmware-only flasher", () => {
+  it("automatically updates an existing system through one Flash action", async () => {
+    vi.useFakeTimers(); const sim=new Simulator(); await choose(sim);
+    const task=sim.perform({type:"flash_system",port:"sim:bl616",identity:"SIMULATION",confirmation:"FLASH NANO20K sim:bl616"});
+    await vi.runAllTimersAsync();
+    await expect(task).resolves.toMatchObject({route:"update",phase:"complete",target:"console"});
+    expect(sim.snapshot().pending_install).toBeNull();
+  });
+  it.each(["first_install", "switch_system"])("guides %s without choosing an operation", async scenario => {
+    const sim=new Simulator(); await sim.perform({type:"simulate",scenario:"arcade"}); await choose(sim);
+    await sim.perform({type:"simulate",scenario});
+    await expect(sim.perform({type:"flash_system",port:"sim:bl616",identity:"SIMULATION",confirmation:"FLASH NANO20K sim:bl616"}))
+      .resolves.toMatchObject({route:"install",phase:"primary_verified",target:"arcade"});
+    expect(sim.snapshot().pending_install?.phase).toBe("primary_verified");
+  });
+  it("never treats an update failure as permission to reinstall", async () => {
+    vi.useFakeTimers(); const sim=new Simulator(); await choose(sim);
+    await sim.perform({type:"simulate",scenario:"failure"});
+    const task=expect(sim.perform({type:"flash_system",port:"sim:bl616",identity:"SIMULATION",confirmation:"FLASH NANO20K sim:bl616"})).rejects.toThrow("failure");
+    await vi.runAllTimersAsync(); await task;
+    expect(sim.snapshot().pending_install).toBeNull();
+  });
+  it("requires board confirmation for automatic flashing", async () => {
+    const sim=new Simulator(); await choose(sim);
+    await expect(sim.perform({type:"flash_system",port:"sim:bl616",identity:"SIMULATION",confirmation:"UPDATE sim:bl616"})).rejects.toThrow("confirmation");
+  });
+
   it("starts without an implicit firmware selection", async () => {
     const sim = new Simulator();
     expect(sim.snapshot().simulation).toBe(true);

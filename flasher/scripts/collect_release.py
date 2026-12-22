@@ -31,3 +31,10 @@ for source in files:
 # Keep the upstream MIT notice with every installer distribution.
 shutil.copy2(root / 'LICENSE', out / 'LICENSE.txt')
 shutil.copy2(root / 'README.md', out / 'BUILD-AND-USAGE.md')
+
+# Native helper proof accompanies each installer and must match its version.
+validation = json.loads((root/'artifacts/packaged-helper-validation.json').read_text())
+if validation['version'] != version or not validation['packaged_helper_self_check'] or not validation['installer_payload_verified']:
+    raise SystemExit('Missing or mismatched packaged helper validation')
+platform = 'windows-x64' if windows else 'mac-arm64'
+(out / f'validation-{platform}.json').write_text(json.dumps(validation,indent=2)+'\n')

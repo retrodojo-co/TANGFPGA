@@ -13,6 +13,26 @@ BOOT_SPAN=0xe0000
 PROTECTED=[(0,0x40000),(0x1df000,0x201000),(0x3ff000,u.SIZE)]
 
 
+def trace_boot_append_only(initial,current):
+    """Accept valid boot records appended by the old app between USB steps.
+
+    This is an identity check, never a write permission: the complete current
+    trace sector remains protected and must survive final readback unchanged.
+    """
+    if initial==current:return True
+    if len(initial)!=4096 or len(current)!=4096 or initial[:8]!=b'NBTRACE1':return False
+    if initial[:0x100]!=current[:0x100] or initial[0x400:]!=current[0x400:]:return False
+    blank=b'\xff'*24
+    for index in range(32):
+        start=0x100+index*24;old=initial[start:start+24];new=current[start:start+24]
+        if old==new:continue
+        if old!=blank or new[:4]!=b'NBST':return False
+        magic,step,core,detail,sequence,check=struct.unpack('<6I',new)
+        if step!=16 or core!=0 or sequence!=index:return False
+        if check!=(~(magic^step^core^detail^sequence)&0xffffffff):return False
+    return True
+
+
 def save(path,record):
     temp=path.with_name(path.name+'.'+uuid.uuid4().hex+'.tmp')
     u.durable(temp,(json.dumps(record,indent=2)+'\n').encode());os.replace(temp,path)
@@ -108,7 +128,8 @@ def loader(resources):
 
 
 def command(exe,args):
-    result=subprocess.run([str(exe)]+args,capture_output=True,text=True)
+    options={'creationflags':subprocess.CREATE_NO_WINDOW} if sys.platform=='win32' else {}
+    result=subprocess.run([str(exe)]+args,capture_output=True,text=True,**options)
     print(result.stdout,flush=True);print(result.stderr,file=sys.stderr,flush=True)
     u.require(result.returncode==0,'FPGA programmer failed. Retain both backups and reconnect the same board before retrying.')
     return result.stdout+'\n'+result.stderr
@@ -120,11 +141,17 @@ def fpga(args,run_command=command):
     path,m,image=request(args.request)
     u.require(m['phase'] in ('primary_verified','fpga_pending'),'Installation is not waiting for FPGA programming')
     exe=loader(args.release.parent)
-    base=['-b','tangnano20k','--busdev-num',args.busdev,'--external-flash']
-    if args.serial:base+=['--ftdi-serial',args.serial]
-    detected=run_command(exe,base+['--detect','-f'])
-    u.require(any(n in detected for n in ('GW2A(R)-18','GW2AR-18','GW2A-18')) and re.search(r'JEDEC ID:\s*0xef4017\b',detected,re.I),
-              'Expected Nano 20K GW2A(R)-18 and Winbond 8 MiB flash; no programming performed')
+    jtag=['-b','tangnano20k','--busdev-num',args.busdev]
+    if args.serial:jtag+=['--ftdi-serial',args.serial]
+    # Both -f AND --external-flash select WR_FLASH in openFPGALoader's
+    # argument parser. Neither belongs in the read-only JTAG identity probe.
+    detected=run_command(exe,jtag+['--detect'])
+    u.require(re.search(r'\bGW2A(?:\(R\)|R)?-18(?:\(C\))?(?![\w-])',detected),
+              'Expected Nano 20K GW2A(R)-18 FPGA; no flash programming performed')
+    base=jtag+['--external-flash']
+    flash=run_command(exe,base+['--detect','-f'])
+    u.require(re.search(r'JEDEC ID:\s*0xef4017\b',flash,re.I),
+              'Expected Winbond 8 MiB flash (0xef4017); no flash programming performed')
     root=path.parent;capture=root/('fpga-read-'+uuid.uuid4().hex+'.bin')
     run_command(exe,base+['--dump-flash','--file-size',str(FPGA_SIZE),str(capture)])
     current=capture.read_bytes();u.require(len(current)==FPGA_SIZE,'Incomplete FPGA flash backup')
@@ -162,7 +189,10 @@ def finish(args,transport_class=u.Transport):
     def plan(before,requested):
         u.require(len(before)==u.SIZE and requested==changes,'Invalid system installation request')
         u.require(before[:0x40000]==primary_image,'Primary programmer changed; restart preparation')
-        for start,end in PROTECTED[1:]:u.require(before[start:end]==initial[start:end],'Reserved controller region changed; reconnect the original board')
+        u.require(before[0x1df000:0x201000]==initial[0x1df000:0x201000],
+                  'Reserved controller region changed; reconnect the original board')
+        u.require(trace_boot_append_only(initial[0x3ff000:],before[0x3ff000:]),
+                  'Controller trace changed unexpectedly; retain backups and reconnect the original board')
         after=bytearray(before)
         for start,data in changes:after[start:start+len(data)]=data
         for start,end in PROTECTED:u.require(after[start:end]==before[start:end],'Protected controller bytes changed')
@@ -180,6 +210,45 @@ def finish(args,transport_class=u.Transport):
     save(path,m);return m
 
 
+class FullInstallationRequired(Exception):
+    """A valid release needs the explicitly authorised complete installation."""
+
+
+def automatic(args, transport_class=u.Transport, primary_transport_class=PrimaryTransport, run_command=None):
+    u.require(args.release and args.current_bundle and args.output and args.port and args.identity,
+              'Missing system selection')
+    u.require(args.confirmation==f'FLASH NANO20K {args.port}',
+              'Explicit Nano 20K system replacement confirmation required')
+    u.check_port(args.port,args.identity)
+    bundle=u.selected_bundle(args.current_bundle)
+    # Validate the package before touching a device or considering a full install.
+    changes,planner=bundle.load(args.current_bundle,args.release,getattr(args,'trusted_receipts',None))
+    kind='arcade' if bundle is arcade else 'console'
+    args.output.mkdir(parents=True,exist_ok=False)
+    def choose(before,requested):
+        try:
+            return planner(before,requested)
+        except (ValueError,struct.error) as error:
+            # This runs only after a complete durable backup, before any write.
+            # Transport/read/write errors never enter this fallback.
+            raise FullInstallationRequired(str(error)) from error
+    try:
+        u.install(transport_class(args.port,args.identity,args.output),changes,args.output,choose)
+    except FullInstallationRequired:
+        print('A complete system installation is required. Preparing the guided USB steps.',flush=True)
+        from types import SimpleNamespace
+        install_args=SimpleNamespace(**vars(args))
+        install_args.output=args.output/'installation'
+        install_args.confirmation=f'INSTALL {kind.upper()} NANO20K {args.port}'
+        result=prepare(install_args,primary_transport_class,run_command)
+        return dict(result,route='install',backup=str(install_args.output))
+    receipts=getattr(args,'trusted_receipts',None)
+    if receipts:
+        try:bundle.remember(receipts,changes)
+        except Exception as error:print(f'WARNING: Flash verified but history could not be saved: {error}',flush=True)
+    return dict(route='update',phase='complete',target=kind,backup=str(args.output))
+
+
 def run(args):
     if args.system_stage=='inspect':
         u.require(args.release and args.current_bundle and not args.port and not args.identity and not args.output,'Offline package inspection requires no device arguments')
@@ -188,6 +257,7 @@ def run(args):
         info=command(exe,['-V']);u.require('openFPGALoader' in info,'Bundled FPGA programmer identity failed')
         return dict(status='OFFLINE_SYSTEM_PROFILE_PASS',target=kind,version=version,boot_sha256=u.sha(image),primary_sha256=PRIMARY_SHA,
                     controller_write_regions=[[start,start+len(data)] for start,data in changes],protected_regions=PROTECTED)
+    if args.system_stage=='auto':return automatic(args)
     if args.system_stage=='prepare':return prepare(args)
     if args.system_stage=='fpga':return fpga(args)
     return finish(args)
