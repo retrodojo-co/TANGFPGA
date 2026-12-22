@@ -28,13 +28,13 @@ is needed for those exact local builds.
 1. Download `TangFPGA-Arcade-System-RV2.zip` and its `.sha256` file. Verify the
    checksum and keep a copy of your working firmware/SD card.
 2. For an existing compatible Arcade installation, use the separately supplied
-   **TangFPGA Flasher 0.3.2 or later**, select this complete ZIP and follow its
+   **[TangFPGA Flasher 0.3.4](https://github.com/retrodojo-co/TANGFPGA/releases/tag/flasher-v0.3.4) or later**, select this complete ZIP and follow its
    UPDATE-mode and backup instructions. The existing-system update writes only
    the BL616 application. Keep the backup.
 3. Guided first-installation/conversion requires Flasher **0.3.4 or later**
    because earlier guided installers can reject a normal boot-log append
-   between USB steps. The flasher is not bundled here. The public 0.3.2 release
-   supports existing-system updates, not that guided workflow.
+   between USB steps. Download the flasher separately from the link above;
+   it is not bundled with the Arcade System.
 4. With board power off, merge the **contents of `SD-card/`** into the card root.
    Keep your existing game files and controller settings. Review the supplied
    INI before replacing your own; the example selects CPS1 Hyper Fighting.

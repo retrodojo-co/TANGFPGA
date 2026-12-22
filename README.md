@@ -77,16 +77,18 @@ See [licensing](LICENSE) for the scope of this documentation repository.
 ## TangFPGA Flasher
 
 TangFPGA Flasher is the desktop app for firmware installation and updates on
-Sipeed Tang Nano 20K. The latest published version is **0.3.2**, available as a
+Sipeed Tang Nano 20K. The latest published version is **0.3.4**, available as a
 **prerelease** for **macOS Apple Silicon** and **Windows x64**.
 
-Version 0.3.2 checks an existing Arcade installation's firmware and recovery
-layout on the board, enabling compatible updates across Mac and Windows.
-It retains full flash backups, package validation and application-only Arcade
-updates. Physical hardware testing remains pending. The Mac app is ad-hoc
-signed and not notarized, and the Windows installer is unsigned.
+Version 0.3.4 fixes guided installation stopping at step 3 after a normal
+boot-log append. It includes automatic selection of a compatible update or
+full installation, corrected FPGA detection, and the branded Mac drag-to-install
+DMG. Device compatibility checks, full backups and readback verification remain.
+The Mac app is ad-hoc signed and not notarized; the Windows installer is unsigned.
+Native installer payload checks are automated; physical Windows flashing has
+not been verified.
 
 Download the installers and SHA-256 checksums from the
-[Flasher 0.3.2 release](https://github.com/retrodojo-co/TANGFPGA/releases/tag/flasher-v0.3.2).
+[Flasher 0.3.4 release](https://github.com/retrodojo-co/TANGFPGA/releases/tag/flasher-v0.3.4).
 Follow its release notes for installation and update requirements. Nano 9K
 and Console 60K require separate Flasher support.
